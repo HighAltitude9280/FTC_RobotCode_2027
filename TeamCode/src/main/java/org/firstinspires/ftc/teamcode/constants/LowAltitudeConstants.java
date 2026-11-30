@@ -24,7 +24,7 @@ public final class LowAltitudeConstants {
         public static final DcMotorSimple.Direction RIGHT_DIRECTION =
                 DcMotorSimple.Direction.FORWARD;
 
-        public static final double CHASSIS_SPEED_MULTIPLIER = 1.0;
+        public static final double CHASSIS_SPEED_MULTIPLIER = 0.8;
 
         private Drivetrain() {}
     }
@@ -56,20 +56,21 @@ public final class LowAltitudeConstants {
     @Configurable
     public static final class Shooter {
         public static final String MOTOR_NAME = "shooter";
-        public static final double TARGET_RPM = 2400.0;
-        public static final double INTAKING_TARGET_RPM = 1500.0;
+        public static final double TARGET_RPM = 2300.0;
+        public static final double CLOSE_TARGET_RPM = 1500.0;
+        public static final double INTAKING_TARGET_RPM = 0.0;
         public static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR =
                 DcMotor.ZeroPowerBehavior.BRAKE;
         public static final DcMotor.RunMode RUN_MODE = DcMotor.RunMode.RUN_USING_ENCODER;
         public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
         public static final double TICKS_PER_REV = 28.0;
 
-        public static final double RPM_TOLERANCE = 150.0;
+        public static final double RPM_TOLERANCE = 50.0;
 
-        public static double kP = 30.0;
+        public static double kP = 40.0;
         public static double kI = 0.0;
-        public static double kD = 0.7;
-        public static double kF = 12.0;
+        public static double kD = 1.0;
+        public static double kF = 14.0;
 
         private Shooter() {}
     }

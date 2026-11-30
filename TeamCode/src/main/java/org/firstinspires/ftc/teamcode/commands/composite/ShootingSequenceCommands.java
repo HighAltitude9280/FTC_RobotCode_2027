@@ -34,7 +34,7 @@ public class ShootingSequenceCommands {
                     if (shooterReady) {
                         kicker.kickIn();
                     } else {
-                        kicker.stop();
+                        kicker.kickOut();
                     }
                 })
                 .setEnd(endCondition -> {

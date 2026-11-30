@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.deadline;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
@@ -15,11 +16,14 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.commands.composite.ShootingSequenceCommands;
+import org.firstinspires.ftc.teamcode.controllerProfiles.MatchState;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.robot.RobotContainer;
 
 @Autonomous(name = "Red Far Shoot", group = "Autonomous")
 public class RedFarShoot extends LinearOpMode {
+    private MatchState matchState = MatchState.SHOOTING_FAR;
+
     @Override
     public void runOpMode() {
         Scheduler.reset();
@@ -48,7 +52,11 @@ public class RedFarShoot extends LinearOpMode {
                 follow(follower, Paths.line(point1, point2).constant(point2)),
                 follow(follower, Paths.line(point2, point3).constant(point3))
         );
-        Command auto = sequential(shoot, redFarPath);
+        Command auto = sequential(
+                shoot,
+                instant(() -> matchState = MatchState.IDLE),
+                redFarPath
+        );
 
         try {
             waitForStart();
@@ -59,6 +67,8 @@ public class RedFarShoot extends LinearOpMode {
                 robot.periodic();
                 follower.update();
                 Scheduler.execute();
+                telemetry.addData("Estado", matchState);
+                telemetry.update();
             }
         } finally {
             if (auto.isScheduled()) {

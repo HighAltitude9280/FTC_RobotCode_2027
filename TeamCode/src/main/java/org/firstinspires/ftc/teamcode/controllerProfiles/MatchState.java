@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.controllerProfiles;
 
 public enum MatchState {
     INTAKING,
-    SHOOTING,
+    SHOOTING_FAR,
+    SHOOTING_CLOSE,
     IDLE
 }

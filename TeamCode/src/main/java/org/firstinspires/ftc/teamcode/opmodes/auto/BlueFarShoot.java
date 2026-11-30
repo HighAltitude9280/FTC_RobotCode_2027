@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.deadline;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
@@ -15,18 +16,21 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.commands.composite.ShootingSequenceCommands;
+import org.firstinspires.ftc.teamcode.controllerProfiles.MatchState;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.robot.RobotContainer;
 
 @Autonomous(name = "Blue Far Shoot", group = "Autonomous")
 public class BlueFarShoot extends LinearOpMode {
+    private MatchState matchState = MatchState.SHOOTING_FAR;
+
     @Override
     public void runOpMode() {
         Scheduler.reset();
         RobotContainer robot = new RobotContainer(hardwareMap);
         Follower follower = Constants.create(hardwareMap);
 
-        PoseFactory poses = PoseFactory.degrees().mirrorX(70.75);
+        PoseFactory poses = PoseFactory.degrees();
         Pose start = poses.of(82, 133, 270);
         Pose point1 = poses.of(115, 133, 270);
         Pose point2 = poses.of(115, 40, 270);
@@ -48,7 +52,11 @@ public class BlueFarShoot extends LinearOpMode {
                 follow(follower, Paths.line(point1, point2).reverseTangent()),
                 follow(follower, Paths.line(point2, point3).reverseTangent())
         );
-        Command auto = sequential(shoot, blueFarPath);
+        Command auto = sequential(
+                shoot,
+                instant(() -> matchState = MatchState.IDLE),
+                blueFarPath
+        );
 
         try {
             waitForStart();
@@ -59,6 +67,8 @@ public class BlueFarShoot extends LinearOpMode {
                 robot.periodic();
                 follower.update();
                 Scheduler.execute();
+                telemetry.addData("Estado", matchState);
+                telemetry.update();
             }
         } finally {
             if (auto.isScheduled()) {

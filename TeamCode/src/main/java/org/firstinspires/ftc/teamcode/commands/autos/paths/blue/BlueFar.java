@@ -19,7 +19,7 @@ public class BlueFar extends LinearOpMode {
 
     private Follower follower;
 
-    private final PoseFactory poseFactory = PoseFactory.degrees().mirrorX(70.75);
+    private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(82, 133, 270);
     private final Pose point1 = poseFactory.of(115, 133, 270);
@@ -67,10 +67,10 @@ public class BlueFar extends LinearOpMode {
     }
 
     public Path path2() {
-        return Paths.line(point1, point2).reverseTangent();
+        return Paths.line(point1, point2).constant(point2);
     }
 
     public Path path3() {
-        return Paths.line(point2, point3).reverseTangent();
+        return Paths.line(point2, point3).constant(point3);
     }
 }

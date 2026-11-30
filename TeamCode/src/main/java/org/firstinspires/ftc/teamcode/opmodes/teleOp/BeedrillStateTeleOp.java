@@ -30,6 +30,7 @@ public class BeedrillStateTeleOp extends LinearOpMode {
                 boolean shooterReady = robot.shooter.getTargetRPM() > 0.0
                         && robot.shooter.isAtTargetRPM();
                 telemetry.addData("Estado", profile.getMatchState());
+                telemetry.addData("Target RPM", robot.shooter.getTargetRPM());
                 telemetry.addData("RPM", robot.shooter.getCurrentRPM());
                 telemetry.addData("isReady", shooterReady);
                 telemetry.update();
