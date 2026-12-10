@@ -37,7 +37,20 @@ public final class FicBotConstants {
         public static final String LEFT_ENCODER_NAME = "lf";       // CH encoder port 0
         public static final String RIGHT_ENCODER_NAME = "rf";      // CH encoder port 3
         public static final String STRAFE_ENCODER_NAME = "intake"; // EH encoder port 3
-        // Directions and pod offsets are tuned with Pedro's ThreeWheelTuner on the robot [supuesto].
+
+        // Pod geometry, inches, Pedro's robot frame (x forward, y left). [supuesto] the v1 robot's tuned offsets until
+        // Fic gives the pods' positions; the team knowledge base's hardware.json carries the same numbers for the twin.
+        public static final double LEFT_POD_Y_IN = 6.4916;
+        public static final double RIGHT_POD_Y_IN = -7.4787;
+        public static final double STRAFE_POD_X_IN = 0.0;
+        public static final double POD_WHEEL_DIAMETER_MM = 32.0;   // [inferido] v1's tuned 0.0020 in/tick at 2000 counts
+        public static final double POD_COUNTS_PER_REV = 2000.0;    // [supuesto] goBILDA odometry pod
+        /** Ideal pods: inches per count, the same for forward, strafe and (Pedro's convention) turn. */
+        public static final double POD_INCHES_PER_COUNT = Math.PI * POD_WHEEL_DIAMETER_MM / 25.4 / POD_COUNTS_PER_REV;
+        // Directions [supuesto]; Pedro's ThreeWheelTuner sets them on the robot.
+        public static final double LEFT_ENCODER_DIRECTION = 1.0;    // Encoder.FORWARD
+        public static final double RIGHT_ENCODER_DIRECTION = -1.0;  // Encoder.REVERSE
+        public static final double STRAFE_ENCODER_DIRECTION = -1.0; // Encoder.REVERSE
 
         private Odometry() {}
     }
