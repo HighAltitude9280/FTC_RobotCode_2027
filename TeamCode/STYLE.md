@@ -7,7 +7,7 @@ identificadores de hardware conservan exactamente la escritura que necesitan.
 
 | Elemento | Convención | Ejemplo |
 | --- | --- | --- |
-| Paquetes | minúsculas | `hardware.drivetrain` |
+| Paquetes | minúsculas | `subsystems.drivetrain` |
 | Clases e interfaces | PascalCase | `Drivetrain`, `DrivetrainIOInputs` |
 | Métodos y variables | camelCase | `updateInputs`, `targetRPM` |
 | Constantes `static final` | UPPER_SNAKE_CASE | `TARGET_RPM`, `TICKS_PER_REV` |
