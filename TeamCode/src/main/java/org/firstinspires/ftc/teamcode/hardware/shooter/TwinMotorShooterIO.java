@@ -1,0 +1,105 @@
+package org.firstinspires.ftc.teamcode.hardware.shooter;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+
+import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
+
+/**
+ * Fic Bot flywheel: two motors geared together, read through the leader's encoder only, driven by one software
+ * velocity loop that sends the same power to both. Two built-in velocity loops would fight each other through the
+ * gears, so neither motor runs RUN_USING_ENCODER.
+ *
+ * <p>The loop runs in {@link #updateInputs}, which the subsystem calls once per loop. Gains are in power units:
+ * {@code setVelocityPIDF(p, i, d, f)} maps f to kV (power per flywheel RPM). Battery sag is compensated by
+ * scaling with 12 V / measured voltage.
+ */
+public class TwinMotorShooterIO implements ShooterIO {
+    private final DcMotorEx leader;
+    private final DcMotorEx follower;
+    private final VoltageSensor battery;
+
+    private double targetRPM = 0.0;
+    private double kP = FicBotConstants.Shooter.kP;
+    private double kI = FicBotConstants.Shooter.kI;
+    private double kD = FicBotConstants.Shooter.kD;
+    private double kV = FicBotConstants.Shooter.kV;
+    private double integral = 0.0;
+    private double lastError = 0.0;
+    private long lastNanos = 0L;
+    private double lastPower = 0.0;
+
+    public TwinMotorShooterIO(HardwareMap hardwareMap, String leaderName, String followerName) {
+        leader = hardwareMap.get(DcMotorEx.class, leaderName);
+        follower = hardwareMap.get(DcMotorEx.class, followerName);
+        battery = hardwareMap.voltageSensor.iterator().next();
+
+        leader.setDirection(FicBotConstants.Shooter.LEADER_DIRECTION);
+        follower.setDirection(FicBotConstants.Shooter.FOLLOWER_DIRECTION);
+        for (DcMotorEx m : new DcMotorEx[] {leader, follower}) {
+            m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);   // a flywheel coasts down
+            m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
+    }
+
+    /** Flywheel RPM from the leader's encoder. */
+    private double readRPM() {
+        double ticksPerSecond = leader.getVelocity();
+        return ticksPerSecond / FicBotConstants.Shooter.TICKS_PER_REV * 60.0
+                / FicBotConstants.Shooter.MOTOR_TO_FLYWHEEL;
+    }
+
+    @Override
+    public void updateInputs(ShooterIOInputs inputs) {
+        double rpm = readRPM();
+        inputs.currentRPM = rpm;
+
+        long now = System.nanoTime();
+        double dt = lastNanos == 0L ? 0.0 : (now - lastNanos) / 1e9;
+        lastNanos = now;
+
+        if (targetRPM <= 0.0) {
+            integral = 0.0;
+            lastError = 0.0;
+            apply(0.0);
+            return;
+        }
+        double error = targetRPM - rpm;
+        if (dt > 0.0) integral += error * dt;
+        double derivative = dt > 0.0 ? (error - lastError) / dt : 0.0;
+        lastError = error;
+
+        double power = FicBotConstants.Shooter.kS + kV * targetRPM + kP * error + kI * integral + kD * derivative;
+        double volts = battery.getVoltage();
+        if (volts > 1.0) power *= FicBotConstants.Shooter.NOMINAL_VOLTAGE / volts;
+        apply(Math.max(0.0, Math.min(1.0, power)));   // never drives the flywheel backwards
+    }
+
+    private void apply(double power) {
+        if (power != lastPower) {
+            leader.setPower(power);
+            follower.setPower(power);
+            lastPower = power;
+        }
+    }
+
+    @Override
+    public void setTargetRPM(double targetRPM) {
+        this.targetRPM = targetRPM;
+    }
+
+    @Override
+    public void setVelocityPIDF(double p, double i, double d, double f) {
+        kP = p;
+        kI = i;
+        kD = d;
+        kV = f;
+    }
+
+    /** Last power sent to both motors (telemetry). */
+    public double getAppliedPower() {
+        return lastPower;
+    }
+}

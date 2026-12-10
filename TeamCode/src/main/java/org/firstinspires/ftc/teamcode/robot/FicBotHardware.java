@@ -1,0 +1,50 @@
+package org.firstinspires.ftc.teamcode.robot;
+
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
+import org.firstinspires.ftc.teamcode.hardware.drivetrain.MecanumDrivetrainIO;
+import org.firstinspires.ftc.teamcode.hardware.gate.ServoGateIO;
+import org.firstinspires.ftc.teamcode.hardware.intake.IntakeIndexerMotorIO;
+import org.firstinspires.ftc.teamcode.hardware.limelight.Limelight3AIO;
+import org.firstinspires.ftc.teamcode.hardware.scoop.ServoScoopIO;
+import org.firstinspires.ftc.teamcode.hardware.shooter.TwinMotorShooterIO;
+
+/**
+ * Builds every Fic Bot hardware IO from the names in {@link FicBotConstants} (single source: the team knowledge base).
+ *
+ * <p>IO layer only (plan step 3.1). Subsystems and commands come in later steps and take these IOs, the same way
+ * {@link RobotContainer} wires the v1 robot. Constructing this class touches every device once, so a wrong or missing
+ * name fails here, at init, instead of mid-match.
+ */
+public class FicBotHardware {
+
+    public final MecanumDrivetrainIO drivetrain;
+    public final TwinMotorShooterIO shooter;
+    public final IntakeIndexerMotorIO intakeIndexer;
+    public final ServoGateIO gate;
+    public final ServoScoopIO scoop;
+    public final Limelight3AIO limelight;
+
+    public FicBotHardware(HardwareMap hardwareMap) {
+        drivetrain =
+                new MecanumDrivetrainIO(
+                        hardwareMap,
+                        FicBotConstants.Drivetrain.FRONT_LEFT_NAME,
+                        FicBotConstants.Drivetrain.FRONT_RIGHT_NAME,
+                        FicBotConstants.Drivetrain.BACK_LEFT_NAME,
+                        FicBotConstants.Drivetrain.BACK_RIGHT_NAME,
+                        FicBotConstants.Drivetrain.IMU_NAME);
+
+        shooter =
+                new TwinMotorShooterIO(
+                        hardwareMap,
+                        FicBotConstants.Shooter.LEADER_NAME,
+                        FicBotConstants.Shooter.FOLLOWER_NAME);
+
+        intakeIndexer = new IntakeIndexerMotorIO(hardwareMap, FicBotConstants.IntakeIndexer.MOTOR_NAME);
+        gate = new ServoGateIO(hardwareMap, FicBotConstants.Gate.SERVO_NAME);
+        scoop = new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME);
+        limelight = new Limelight3AIO(hardwareMap, FicBotConstants.Limelight.NAME);
+    }
+}

@@ -1,0 +1,157 @@
+package org.firstinspires.ftc.teamcode.constants;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+
+/**
+ * Fic Bot (26333, regional 2026-12-18) constants. The v1 robot keeps {@link LowAltitudeConstants}.
+ *
+ * <p>Device names have a single source in the team knowledge base; this class must request exactly those names
+ * (the robot twin checks it). Every value marked [supuesto] is a placeholder until it is
+ * measured on the robot or confirmed by Fic/Tupu.
+ */
+public final class FicBotConstants {
+
+    /** Mecanum drive on the Control Hub. Directions follow the v1 robot [supuesto]. */
+    public static final class Drivetrain {
+        public static final String FRONT_LEFT_NAME = "lf";   // CH motor 0
+        public static final String BACK_LEFT_NAME = "lr";    // CH motor 1
+        public static final String BACK_RIGHT_NAME = "rr";   // CH motor 2
+        public static final String FRONT_RIGHT_NAME = "rf";  // CH motor 3
+        public static final String IMU_NAME = "imu";
+        public static final double MOTOR_FREE_RPM = 435.0;   // [supuesto] until Fic confirms the drive reduction
+
+        /** Normal and precision speed scales (Driver 1 sticks). */
+        public static final double NORMAL_SPEED = 0.8;
+        public static final double PRECISION_SPEED = 0.4;
+
+        private Drivetrain() {}
+    }
+
+    /**
+     * Three dead-wheel pods on motor encoder ports. Pedro's revhub {@code Encoder} switches its motor to
+     * STOP_AND_RESET_ENCODER and then RUN_WITHOUT_ENCODER, so a pod only shares a port with a motor that has no
+     * velocity loop of its own (never the shooter leader).
+     */
+    public static final class Odometry {
+        public static final String LEFT_ENCODER_NAME = "lf";       // CH encoder port 0
+        public static final String RIGHT_ENCODER_NAME = "rf";      // CH encoder port 3
+        public static final String STRAFE_ENCODER_NAME = "intake"; // EH encoder port 3
+        // Directions and pod offsets are tuned with Pedro's ThreeWheelTuner on the robot [supuesto].
+
+        private Odometry() {}
+    }
+
+    /**
+     * Flywheel: two 6000 rpm motors geared to each other, 24T to 24T belt to the 4" flywheel (1:1).
+     * One encoder (the leader's) and one software velocity loop; both motors get the same power.
+     */
+    public static final class Shooter {
+        public static final String LEADER_NAME = "shooterLeft";    // EH motor 0, encoder read
+        public static final String FOLLOWER_NAME = "shooterRight"; // EH motor 1, encoder unused
+        public static final DcMotorSimple.Direction LEADER_DIRECTION = DcMotorSimple.Direction.FORWARD;     // [supuesto]
+        public static final DcMotorSimple.Direction FOLLOWER_DIRECTION = DcMotorSimple.Direction.REVERSE;   // [supuesto] geared: they turn opposite
+        public static final double TICKS_PER_REV = 28.0;           // goBILDA 5203 6000 rpm, encoder at the motor
+        public static final double MOTOR_TO_FLYWHEEL = 1.0;        // 24T:24T (Joaquin 2026-12-09)
+        public static final double FREE_RPM = 6000.0;
+        public static final double NOMINAL_VOLTAGE = 12.0;
+
+        // Software loop: power = (kS + kV * target + kP * error + kI * integral + kD * dError/dt) * 12 V / battery.
+        public static double kS = 0.02;          // [supuesto]
+        public static double kV = 1.0 / 5600.0;  // [supuesto] power per flywheel RPM; the twin and 4.3 tune it
+        public static double kP = 0.0006;        // [supuesto]
+        public static double kI = 0.0;
+        public static double kD = 0.0;
+        public static final double RPM_TOLERANCE = 75.0;          // [supuesto]
+
+        /*
+         * Exit speed: the twin's parameter eta = ball exit speed / wheel surface speed (the robot twin,
+         * shooter.efficiency). Exit speed = eta * flywheel RPM * 2 pi / 60 * 0.0508 m (4 in wheel, 1:1).
+         * [supuesto] eta = 0.40, plausible 0.30-0.47: 0.5 is the no-slip ceiling of one wheel against a fixed hood
+         * (Brettle, FRC 199; Pedersen, FRC 449, 2026) and the wheel's inertia lowers it; teams report 0.20-0.45 of
+         * surface speed (Chief Delphi thread 394940); 7759's measured shot table fits 0.395-0.40 in the same sim. NECTAR leaves a little slower than POLLEN at the same RPM.
+         *
+         * With eta 0.40 and the fixed 72.5 deg hood the twin scores POLLEN reliably from 23 spots, 22 of them in front
+         * of the raised CELL's mouth: 0.67-1.53 m (horizontal, shooter to CELL), 2620-3060 RPM (2620-2910 from 0.7 to
+         * 1.3 m), scoring window +-61 to +-225 RPM. The other 38 spots that score have windows of +-37 RPM or less,
+         * under RPM_TOLERANCE, so do not shoot from them
+         * With the sim's launch spread on (exit speed sigma 1.5 %, elevation 1.0 deg, yaw 1.2 deg; 50 balls per spot)
+         * 19 of those 23 spots score >= 90 % of the balls: 0.72-1.29 m, 2620-2910 RPM, all in front
+         * of the mouth. The isolated one at 1.53 m scores 10 %; the 38 narrow spots score 10 % on average.
+         *
+         * Characterize it on the robot (no special tools):
+         *  1. Film the mouth from the side at 240 fps with a tape-measure grid in the frame (phone slow motion).
+         *  2. At 3 set points (e.g. 2400, 2800, 3200 RPM) shoot 10 POLLEN and 10 NECTAR each, after the wheel
+         *     settles; log the leader encoder: RPM just before the shot, minimum RPM, recovery time.
+         *  3. Exit speed = ball travel over the first 3-5 frames after it leaves the hood; exit angle from the same
+         *     frames (checks the 72.5 deg hood).
+         *  4. eta = exit speed / (RPM before the shot * 2 pi / 60 * 0.0508). Mean per ball type -> the twin's
+         *     shooter.efficiency (one per ball if they differ by more than 0.02), then rebuild the shot table.
+         *  5. Slip check: an RPM drop per shot smaller than the no-slip prediction (see the team knowledge base) means the ball slips on the wheel or hood; try more compression before trusting a low eta.
+         * Sources and protocol: see the team knowledge base.
+         */
+
+        private Shooter() {}
+    }
+
+    /** Intake and indexer share one 312 rpm motor (48T pulley, both stages out at 15T: 3.2:1). */
+    public static final class IntakeIndexer {
+        public static final String MOTOR_NAME = "intake";          // EH motor 3 (its encoder port carries the strafe pod)
+        public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;   // [supuesto]
+        public static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
+        public static final double IN_POWER = 1.0;                 // [supuesto]
+        public static final double OUT_POWER = -0.6;               // [supuesto] operator unjam
+        public static final double FREE_RPM = 312.0;
+        public static final double STAGE_RATIO = 48.0 / 15.0;      // 3.2:1 speed-up to roller and indexer
+
+        private IntakeIndexer() {}
+    }
+
+    /** Servo gate before the shooter: closed holds the 4 balls, open lets them into the flywheel. */
+    public static final class Gate {
+        public static final String SERVO_NAME = "gate";            // CH servo 0
+        public static final double CLOSED_POSITION = 0.0;          // [supuesto]
+        public static final double OPEN_POSITION = 0.5;            // [supuesto]
+
+        private Gate() {}
+    }
+
+    /** Pala (scoop), toggled with LB. */
+    public static final class Scoop {
+        public static final String SERVO_NAME = "scoop";           // CH servo 1
+        public static final double STOWED_POSITION = 0.0;          // [supuesto]
+        public static final double DEPLOYED_POSITION = 0.6;        // [supuesto]
+
+        private Scoop() {}
+    }
+
+    /**
+     * Limelight 3A on a printed bracket on Fic's goBILDA beam (1121 + 1143) between the Main plates, holes A1/A2.
+     * Study and mount: see the team knowledge base.
+     */
+    public static final class Limelight {
+        public static final String NAME = "limelight";
+        public static final int APRILTAG_PIPELINE = 0;             // [supuesto] slot set up in the web UI
+        public static final int POLL_RATE_HZ = 100;                // SDK 12 default and the official FTC example
+        public static final long MAX_STALENESS_MS = 100L;          // official FTC example (docs.limelightvision.io)
+        public static final double TAG_SIZE_MM = 82.55;            // manual 9.9: 3.25 in; the 3A ships set to 101.6
+
+        /*
+         * Camera pose in the robot frame: x forward (the intake end), y left, z up, origin at the footprint centre on
+         * the floor; pitch positive up, yaw CCW from forward. The lens, not the body centre. The mount notes in the team
+         * knowledge base say which sign each web UI field takes. [pendiente: estudio dinámico] mount pose used: lens at viewer x -85, y 0, z 265 mm,
+         * pitch 40, yaw -10 (toward the robot's left; the flywheel itself is centred). Regenerate with the mount CAD script
+         * in harmony and keep these in step with the printed bracket.
+         */
+        public static final double CAMERA_FORWARD_M = 0.0916;
+        public static final double CAMERA_LEFT_M = 0.0;
+        public static final double CAMERA_UP_M = 0.265;
+        public static final double CAMERA_PITCH_DEG = 40.0;
+        public static final double CAMERA_YAW_DEG = 170.0;
+        public static final double CAMERA_ROLL_DEG = 0.0;
+
+        private Limelight() {}
+    }
+
+    private FicBotConstants() {}
+}
