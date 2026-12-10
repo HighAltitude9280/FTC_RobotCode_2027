@@ -1,15 +1,20 @@
 package org.firstinspires.ftc.teamcode.subsystems.shooter;
 
-import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-
 public class Shooter {
     private final ShooterIO io;
+    private final ShooterGains gains;
     private final ShooterIOInputs inputs = new ShooterIOInputs();
 
     private double targetRPM = 0.0;
 
+    /** The v1 robot's gains. */
     public Shooter(ShooterIO io) {
+        this(io, ShooterGains.V1);
+    }
+
+    public Shooter(ShooterIO io, ShooterGains gains) {
         this.io = io;
+        this.gains = gains;
     }
 
     public void setTargetRPM(double targetRPM) {
@@ -23,18 +28,14 @@ public class Shooter {
     }
 
     public void periodic() {
-        io.setVelocityPIDF(
-                LowAltitudeConstants.Shooter.kP,
-                LowAltitudeConstants.Shooter.kI,
-                LowAltitudeConstants.Shooter.kD,
-                LowAltitudeConstants.Shooter.kF);
+        io.setVelocityPIDF(gains.kP(), gains.kI(), gains.kD(), gains.kF());
 
         io.updateInputs(inputs);
     }
 
     public boolean isAtTargetRPM() {
         return Math.abs(inputs.currentRPM - targetRPM)
-                <= LowAltitudeConstants.Shooter.RPM_TOLERANCE;
+                <= gains.rpmTolerance();
     }
 
     public double getCurrentRPM() {
