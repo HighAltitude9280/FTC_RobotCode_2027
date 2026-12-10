@@ -57,12 +57,12 @@ public final class FicBotConstants {
         public static final double NOMINAL_VOLTAGE = 12.0;
 
         // Software loop: power = (kS + kV * target + kP * error + kI * integral + kD * dError/dt) * 12 V / battery.
-        public static double kS = 0.02;          // [supuesto]
-        public static double kV = 1.0 / 5600.0;  // [supuesto] power per flywheel RPM; the twin and 4.3 tune it
+        public static double kS = 0.0;           // [supuesto] the catalog free speed already includes the motor's friction; 4.4 tunes it
+        public static double kV = 1.0 / 6000.0;  // catalog: 6000 rpm free at 12 V, geared 1:1, so power = RPM / 6000; 4.4 tunes it
         public static double kP = 0.0006;        // [supuesto]
         public static double kI = 0.0;
         public static double kD = 0.0;
-        public static final double RPM_TOLERANCE = 75.0;          // [supuesto]
+        public static final double RPM_TOLERANCE = 50.0;          // [inferido] under half the twin's scoring window at 1.0-1.3 m (+-72 to +-108 RPM)
 
         /*
          * Exit speed: the twin's parameter eta = ball exit speed / wheel surface speed (the robot twin,
@@ -71,13 +71,12 @@ public final class FicBotConstants {
          * (Brettle, FRC 199; Pedersen, FRC 449, 2026) and the wheel's inertia lowers it; teams report 0.20-0.45 of
          * surface speed (Chief Delphi thread 394940); 7759's measured shot table fits 0.395-0.40 in the same sim. NECTAR leaves a little slower than POLLEN at the same RPM.
          *
-         * With eta 0.40 and the fixed 72.5 deg hood the twin scores POLLEN reliably from 23 spots, 22 of them in front
-         * of the raised CELL's mouth: 0.67-1.53 m (horizontal, shooter to CELL), 2620-3060 RPM (2620-2910 from 0.7 to
-         * 1.3 m), scoring window +-61 to +-225 RPM. The other 38 spots that score have windows of +-37 RPM or less,
-         * under RPM_TOLERANCE, so do not shoot from them
-         * With the sim's launch spread on (exit speed sigma 1.5 %, elevation 1.0 deg, yaw 1.2 deg; 50 balls per spot)
-         * 19 of those 23 spots score >= 90 % of the balls: 0.72-1.29 m, 2620-2910 RPM, all in front
-         * of the mouth. The isolated one at 1.53 m scores 10 %; the 38 narrow spots score 10 % on average.
+         * Shot table in the twin (fixed 72.5 deg hood, physics on: real flywheel, drag, real field; 20 seeds with the
+         * launch spread per row; spots in front of the raised CELL's mouth, horizontal shooter-to-CELL distance):
+         *   eta 0.50: 1.0 m 1991 RPM (+-72, 95 %), 1.1 m 2051 (+-96, 95 %), 1.2 m 2150 (+-108, 85 %), 1.3 m 2215 (+-108, 90 %)
+         *   eta 0.40: 1.0 m 2489 RPM (+-84, 95 %), 1.1 m 2569 (+-120, 95 %), 1.2 m 2678 (+-132, 90 %), 1.3 m 2765 (+-144, 85 %)
+         * Closer than 1.0 m the windows shrink to +-12..60 RPM. Which row applies depends on eta, so the shot RPM is set
+         * after the robot's eta is measured (below). Source: the team knowledge base shot table study (2026-12-10).
          *
          * Characterize it on the robot (no special tools):
          *  1. Film the mouth from the side at 240 fps with a tape-measure grid in the frame (phone slow motion).
