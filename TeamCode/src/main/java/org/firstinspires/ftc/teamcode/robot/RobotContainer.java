@@ -3,11 +3,11 @@ package org.firstinspires.ftc.teamcode.robot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.drivetrain.MecanumDrivetrainIO;
-import org.firstinspires.ftc.teamcode.hardware.feeder.MotorFeederIO;
-import org.firstinspires.ftc.teamcode.hardware.intake.MotorIntakeIO;
-import org.firstinspires.ftc.teamcode.hardware.kicker.ServoKickerIO;
-import org.firstinspires.ftc.teamcode.hardware.shooter.MotorShooterIO;
+import org.firstinspires.ftc.teamcode.subsystems.drivetrain.MecanumDrivetrainIO;
+import org.firstinspires.ftc.teamcode.subsystems.feeder.MotorFeederIO;
+import org.firstinspires.ftc.teamcode.subsystems.intake.MotorIntakeIO;
+import org.firstinspires.ftc.teamcode.subsystems.kicker.ServoKickerIO;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.MotorShooterIO;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.feeder.Feeder;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;

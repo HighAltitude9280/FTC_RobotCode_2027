@@ -4,10 +4,10 @@ import static com.pedropathing.ivy.groups.Groups.parallel;
 
 import com.pedropathing.ivy.Command;
 
-import org.firstinspires.ftc.teamcode.commands.feeder.FeederCommands;
-import org.firstinspires.ftc.teamcode.commands.intake.IntakeCommands;
-import org.firstinspires.ftc.teamcode.commands.kicker.KickerCommands;
-import org.firstinspires.ftc.teamcode.commands.shooter.ShooterCommands;
+import org.firstinspires.ftc.teamcode.subsystems.feeder.commands.FeederCommands;
+import org.firstinspires.ftc.teamcode.subsystems.intake.commands.IntakeCommands;
+import org.firstinspires.ftc.teamcode.subsystems.kicker.commands.KickerCommands;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.commands.ShooterCommands;
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
 import org.firstinspires.ftc.teamcode.subsystems.feeder.Feeder;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;

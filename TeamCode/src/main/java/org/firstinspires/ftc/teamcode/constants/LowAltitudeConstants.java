@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
-import org.firstinspires.ftc.teamcode.hardware.kicker.ServoKickerIO;
+import org.firstinspires.ftc.teamcode.subsystems.kicker.ServoKickerIO;
 
 public final class LowAltitudeConstants {
     public static final class Drivetrain {

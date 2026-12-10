@@ -1,8 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems.shooter;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.shooter.ShooterIO;
-import org.firstinspires.ftc.teamcode.hardware.shooter.ShooterIOInputs;
 
 public class Shooter {
     private final ShooterIO io;

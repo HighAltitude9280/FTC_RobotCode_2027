@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems.intake;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.intake.IntakeIO;
 
 public class Intake {
     private final IntakeIO io;

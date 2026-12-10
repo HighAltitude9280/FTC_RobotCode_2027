@@ -1,8 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems.drivetrain;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.drivetrain.DrivetrainIO;
-import org.firstinspires.ftc.teamcode.hardware.drivetrain.DrivetrainIOInputs;
 
 public class Drivetrain {
 

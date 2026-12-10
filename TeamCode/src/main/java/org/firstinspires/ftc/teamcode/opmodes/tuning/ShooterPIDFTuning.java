@@ -10,12 +10,12 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.commands.composite.IntakingSequenceCommands;
 import org.firstinspires.ftc.teamcode.commands.composite.ShootingSequenceCommands;
-import org.firstinspires.ftc.teamcode.commands.shooter.ShooterCommands;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.commands.ShooterCommands;
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.feeder.MotorFeederIO;
-import org.firstinspires.ftc.teamcode.hardware.intake.MotorIntakeIO;
-import org.firstinspires.ftc.teamcode.hardware.kicker.ServoKickerIO;
-import org.firstinspires.ftc.teamcode.hardware.shooter.MotorShooterIO;
+import org.firstinspires.ftc.teamcode.subsystems.feeder.MotorFeederIO;
+import org.firstinspires.ftc.teamcode.subsystems.intake.MotorIntakeIO;
+import org.firstinspires.ftc.teamcode.subsystems.kicker.ServoKickerIO;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.MotorShooterIO;
 import org.firstinspires.ftc.teamcode.subsystems.feeder.Feeder;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.kicker.Kicker;

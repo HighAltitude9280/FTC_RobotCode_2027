@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems.kicker;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.kicker.KickerIO;
 
 public class Kicker {
     private final KickerIO io;

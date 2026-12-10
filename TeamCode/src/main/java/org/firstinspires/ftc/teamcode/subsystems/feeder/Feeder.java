@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems.feeder;
 
 import org.firstinspires.ftc.teamcode.constants.LowAltitudeConstants;
-import org.firstinspires.ftc.teamcode.hardware.feeder.FeederIO;
 
 public class Feeder {
     private final FeederIO io;

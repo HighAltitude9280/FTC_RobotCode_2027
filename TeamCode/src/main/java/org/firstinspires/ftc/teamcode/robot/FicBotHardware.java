@@ -3,12 +3,12 @@ package org.firstinspires.ftc.teamcode.robot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
-import org.firstinspires.ftc.teamcode.hardware.drivetrain.MecanumDrivetrainIO;
-import org.firstinspires.ftc.teamcode.hardware.gate.ServoGateIO;
-import org.firstinspires.ftc.teamcode.hardware.intake.IntakeIndexerMotorIO;
-import org.firstinspires.ftc.teamcode.hardware.limelight.Limelight3AIO;
-import org.firstinspires.ftc.teamcode.hardware.scoop.ServoScoopIO;
-import org.firstinspires.ftc.teamcode.hardware.shooter.TwinMotorShooterIO;
+import org.firstinspires.ftc.teamcode.subsystems.drivetrain.MecanumDrivetrainIO;
+import org.firstinspires.ftc.teamcode.subsystems.gate.ServoGateIO;
+import org.firstinspires.ftc.teamcode.subsystems.intake.IntakeIndexerMotorIO;
+import org.firstinspires.ftc.teamcode.subsystems.limelight.Limelight3AIO;
+import org.firstinspires.ftc.teamcode.subsystems.scoop.ServoScoopIO;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.TwinMotorShooterIO;
 
 /**
  * Builds every Fic Bot hardware IO from the names in {@link FicBotConstants} (single source: the team knowledge base).

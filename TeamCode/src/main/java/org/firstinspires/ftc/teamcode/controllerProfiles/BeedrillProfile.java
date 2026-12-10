@@ -7,8 +7,8 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.commands.composite.IntakingSequenceCommands;
 import org.firstinspires.ftc.teamcode.commands.composite.ShootingSequenceCommands;
-import org.firstinspires.ftc.teamcode.commands.drivetrain.DrivetrainCommands;
-import org.firstinspires.ftc.teamcode.commands.kicker.KickerCommands;
+import org.firstinspires.ftc.teamcode.subsystems.drivetrain.commands.DrivetrainCommands;
+import org.firstinspires.ftc.teamcode.subsystems.kicker.commands.KickerCommands;
 import org.firstinspires.ftc.teamcode.robot.RobotContainer;
 
 public class BeedrillProfile implements ControlProfile{
