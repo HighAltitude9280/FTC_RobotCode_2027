@@ -84,11 +84,13 @@ public final class FicBotConstants {
          * (Brettle, FRC 199; Pedersen, FRC 449, 2026) and the wheel's inertia lowers it; teams report 0.20-0.45 of
          * surface speed (Chief Delphi thread 394940); 7759's measured shot table fits 0.395-0.40 in the same sim. NECTAR leaves a little slower than POLLEN at the same RPM.
          *
-         * Shot table in the twin (fixed 72.5 deg hood, physics on: real flywheel, drag, real field; 20 seeds with the
+         * Shot table in the twin (fixed 72.5 deg hood, physics on: drag, real field, gate; 20 seeds with the
          * launch spread per row; spots in front of the raised CELL's mouth, horizontal shooter-to-CELL distance):
          *   eta 0.50: 1.0 m 1991 RPM (+-72, 95 %), 1.1 m 2051 (+-96, 95 %), 1.2 m 2150 (+-108, 85 %), 1.3 m 2215 (+-108, 90 %)
          *   eta 0.40: 1.0 m 2489 RPM (+-84, 95 %), 1.1 m 2569 (+-120, 95 %), 1.2 m 2678 (+-132, 90 %), 1.3 m 2765 (+-144, 85 %)
-         * Closer than 1.0 m the windows shrink to +-12..60 RPM. Which row applies depends on eta, so the shot RPM is set
+         * Note: these RPMs are what the twin commanded open loop (power x 6000, no flywheel inertia); the wheel was
+         * ~3 % faster when the ball left (battery above 12 V), and this code controls the real speed. Closer than 1.0 m
+         * the windows shrink to +-12..60 RPM. Which row applies depends on eta, so the shot RPM is set
          * after the robot's eta is measured (below). Source: the team knowledge base shot table study (2026-12-10).
          *
          * Characterize it on the robot (no special tools):
@@ -109,10 +111,11 @@ public final class FicBotConstants {
     /** Intake and indexer share one 312 rpm motor (48T pulley, both stages out at 15T: 3.2:1). */
     /** Preload AUTO (shoot the preload, then leave). */
     public static final class Auto {
-        // Twin, 1.0 m, eta 0.5 [supuesto eta]: one ball scores at 1919-2063 RPM, but a burst of 4 loses ~80 RPM, so
-        // the burst is centred above the single-ball middle (1991): 2030 put 3.9 of 4 in (red) and 3.7 (blue) in 12
-        // seeds each. Set again once 4.2 measures eta.
-        public static final double PRELOAD_RPM = 2030.0;
+        // Twin, 1.0 m, eta 0.5 [supuesto eta], this AUTO run whole with this code (closed loop): 2030 / 2060 / 2090 /
+        // 2120 RPM put 3.5 / 3.8 / 4.0 / 3.8 of 4 in (red) and 3.1 / 3.1 / 3.6 / 3.7 (blue), 12 seeds each. A burst of 4
+        // loses ~80 RPM. The shot table's RPMs above are commanded open-loop, ~3 % under the real wheel speed, so this
+        // is higher than its 1.0 m row. Set again once 4.2 measures eta.
+        public static final double PRELOAD_RPM = 2090.0;
         public static final double SPINUP_TIMEOUT_MS = 3000.0;  // shoot anyway if the flywheel is not ready by then
         public static final double SETTLE_MS = 300.0;           // in tolerance, wait this, and check again: not on the way up
         public static final double FEED_MS = 2500.0;            // gate open and indexer running: time for the whole preload
