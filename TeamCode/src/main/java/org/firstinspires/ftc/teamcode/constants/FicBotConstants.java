@@ -107,6 +107,18 @@ public final class FicBotConstants {
     }
 
     /** Intake and indexer share one 312 rpm motor (48T pulley, both stages out at 15T: 3.2:1). */
+    /** Preload AUTO (shoot the preload, then leave). */
+    public static final class Auto {
+        // Twin, 1.0 m, eta 0.5 [supuesto eta]: one ball scores at 1919-2063 RPM, but a burst of 4 loses ~80 RPM, so
+        // the burst is centred above the single-ball middle (1991): 2030 put 3.9 of 4 in (red) and 3.7 (blue) in 12
+        // seeds each. Set again once 4.2 measures eta.
+        public static final double PRELOAD_RPM = 2030.0;
+        public static final double SPINUP_TIMEOUT_MS = 3000.0;  // shoot anyway if the flywheel is not ready by then
+        public static final double SETTLE_MS = 300.0;           // in tolerance, wait this, and check again: not on the way up
+        public static final double FEED_MS = 2500.0;            // gate open and indexer running: time for the whole preload
+        public static final double PATH_TIMEOUT_MS = 4000.0;    // per path: go on (and still leave) if Pedro does not finish
+    }
+
     public static final class IntakeIndexer {
         public static final String MOTOR_NAME = "intake";          // EH motor 3 (its encoder port carries the strafe pod)
         public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;   // [supuesto]
