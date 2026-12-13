@@ -77,10 +77,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double[] FLOWER_FAR = {47.19, 128.2, 90.0};
     static final double[] FLOWER_SIDE = {12.8, 47.19, 180.0};
     static final double PRE_FLOWER_IN = 8.0;
-    /** PARK: ~8 in deep into the LOADING ZONE (x < 11.48 in) from the field side, at the end away from the partner (it
-     *  may park in the zone's end next to it). 4 in deep (x 16) missed it: a hand-placed start off by a degree or two
-     *  had drifted the odometry ~5 in by then (twin, one seed in 50). */
-    static final double PARK_X = 12.0;
+    /** PARK: in the middle of the LOADING ZONE's depth (x < 11.48 in), at the end away from the partner (it may park in
+     *  the zone's end next to it). The robot (~17 in wide) is in the zone with its center from ~9 in (touching the
+     *  wall: no LEAVE) to ~20 in, and by now a hand-placed start off by a degree or two has drifted the odometry up to
+     *  ~5 in either way (twin): x 16 missed the zone (1 seed in 50) and x 12 touched the wall (3 in 50). */
+    static final double PARK_X = 14.0;
     static final double PARK_Y_PARTNER_TOP = 100.0, PARK_Y_PARTNER_BOTTOM = 111.0, PARK_Y_NONE = 105.9;
     /** Lane for long legs between the bottom and the top of our half: clear of the side FLOWER, the HIVE frame (x 45.9)
      *  and a partner beside the near end of the LOADING ZONE (box to x ~15) while the robot turns (+-11.9 in at
