@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * Budget: the pre-load TIPs the first CELL (it starts with 3 NECTAR). After that each CELL is empty and needs 8 POLLEN,
  * so TIPs 2 and 3 take every POLLEN on our half: the partner's 4 pre-loads, the 2 FLOWERs and the GARDEN. The Fic holds
  * 4 and has no ball sensors, so pickups are timed. A TIP that finishes before TELEOP counts as AUTO (manual TU09
- * 10.4.B), so the last volley only has to leave before 30 s; PARK (5) is scored at the end of the AUTO.
+ * 10.5.B), so the last volley only has to leave before 30 s; PARK (5) is scored at the end of the AUTO.
  *
  * Init (gamepad1), chosen by the drive team before the match:
  *  - where our partner starts: dpad up = beside the far end (TOP) of our LOADING ZONE, dpad down = beside the near end
