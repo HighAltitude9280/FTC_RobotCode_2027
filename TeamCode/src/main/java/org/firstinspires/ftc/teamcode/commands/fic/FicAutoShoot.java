@@ -55,7 +55,10 @@ public class FicAutoShoot {
     public static double TX_TOL_DEG = 1.0, TURN_KP = 0.02, TURN_MIN = 0.06, TURN_MAX = 0.35;
     /** Sign of the turn command for a positive tx error [twin: converges with +1; the camera looks out of the back]. */
     public static double TURN_SIGN = 1.0;
-    public static double ALIGNED_S = 0.1, FIND_MAX_S = 0.1, ALIGN_MAX_S = 1.0, SETTLE_S = 0.15, SPINUP_MAX_S = 2.0, FEED_S = 1.0;
+    public static double ALIGNED_S = 0.1, FIND_MAX_S = 0.1, ALIGN_MAX_S = 1.0, SETTLE_S = 0.15, SPINUP_MAX_S = 2.0;
+    /** Gate open and intake in [twin: the 4th ball leaves 1.04 s after the open command (servo 0.28 s + 3 x 0.252 s);
+     *  1.0 s closed the gate 0.04 s before it; 1.3 s leaves ~0.26 s of margin]. */
+    public static double FEED_S = 1.3;
 
     private final FicBotContainer robot;
     private final int[] tagsA, tagsB;
