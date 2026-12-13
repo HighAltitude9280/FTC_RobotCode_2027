@@ -48,8 +48,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     // RED poses: x, y (inches), heading (deg).
     /** Squared against the audience wall, as FicPreloadAuto. */
     static final double[] START = {24.84, 8.46, 270.0};
-    /** 1.0 m from the first CELL's mouth at bearing 225 deg (the shot table's spot). */
-    static final double[] SHOOT_FIRST = {24.84, 22.04, 225.0};
+    /** First-CELL shot pose from a sim study of 4-ball bursts: 47-50 of 50
+     *  four-ball bursts in at 2030 rpm in the twin, vs 43/50 at the old 1.0 m spot (24.84, 22.04, 225). */
+    static final double[] SHOOT_FIRST = {19.1, 32.7, 210.0};
     /** 1.0 m from the second CELL at bearing 135 deg: the mirror of SHOOT_FIRST about the field's mid line (the CELLs
      *  are mirrored), between the LOADING ZONE and the far FLOWER, clear of a partner beside the far end. */
     static final double[] SHOOT_SECOND = {30.0, 113.9, 135.0};
@@ -85,7 +86,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  45 deg). */
     static final double LANE_X_IN = 28.0;
 
-    static final double RPM = 2090.0;           // 1.0 m, as FicBotConstants.Auto.PRELOAD_RPM (3.6)
+    /** One speed for every volley of the AUTO (burst study: best shared rpm for both shot poses, twin). */
+    static final double RPM = 2030.0;
     static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.0;   // the 4th ball leaves ~0.87 s after the gate opens (twin)
     static final double CREEP_POWER = 0.30, CREEP_S = 1.8, HEADING_KP = 1.5;
     /** At the wall: stopped when it moves under STALL_IN in STALL_S (odometry can be 2-3 in off after the lane, so the
@@ -95,8 +97,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** No volley opens after this: nothing would leave before the robot is disabled. Balls that land after the TIP count
      *  is out of reach still stay in the CELL for TELEOP. */
     static final double LAST_RELEASE_S = 29.6;
-    /** Time to PARK from a pose: PARK_BASE_S + distance / PARK_IN_PER_S [supuesto, twin: a 90 in lane leg takes ~2.5 s]. */
-    static final double PARK_BASE_S = 0.8, PARK_IN_PER_S = 45.0, PARK_MARGIN_S = 0.3;
+    /** Time to drive a leg: PARK_BASE_S + path length (pathIn, by the lane for long legs) / PARK_IN_PER_S [twin: an 89 in
+     *  lane leg to PARK with its last corner took ~3.6 s; 45 in/s on the straight distance parked at 30.2 s]. */
+    static final double PARK_BASE_S = 0.8, PARK_IN_PER_S = 35.0, PARK_MARGIN_S = 0.3;
     /** Aim hold + feed of one volley, for the QUALIS time check (twin: ~1.3 s on a settled pose). */
     static final double VOLLEY_S = SETTLE_S + FEED_S + 0.3;
     static final double AIM_IN = 1.0, AIM_DEG = 1.5;   // on the aim pose before a volley
@@ -213,8 +216,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** Seconds to PARK from a RED pose. */
     protected double parkTravelS(double[] from) {
-        double[] p = parkPose();
-        return PARK_BASE_S + Math.hypot(p[0] - from[0], p[1] - from[1]) / PARK_IN_PER_S;
+        return travelS(from, parkPose());
     }
 
     /** QUALIS: true if `seconds` more of work ending at RED pose `end` still leaves time to PARK. PLAYOFFS: always true
@@ -297,7 +299,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** Seconds to drive between two RED poses (same estimate as PARK). */
     protected double travelS(double[] from, double[] to) {
-        return PARK_BASE_S + Math.hypot(to[0] - from[0], to[1] - from[1]) / PARK_IN_PER_S;
+        return PARK_BASE_S + pathIn(from, to) / PARK_IN_PER_S;
+    }
+
+    /** Length of the path travel() drives between two RED poses: straight, or by the lane for long legs. */
+    protected static double pathIn(double[] f, double[] g) {
+        if (Math.abs(g[1] - f[1]) < 30.0) return Math.hypot(g[0] - f[0], g[1] - f[1]);
+        double inY = f[1] + Math.copySign(15.0, g[1] - f[1]);
+        return Math.hypot(LANE_X_IN - f[0], inY - f[1]) + Math.abs(g[1] - inY) + Math.abs(g[0] - LANE_X_IN);
     }
 
     /** One volley at the CELL believed up: drive to its aim pose, look; if it is down, shoot the other one instead. When
