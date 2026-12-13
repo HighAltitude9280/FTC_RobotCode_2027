@@ -14,6 +14,9 @@ public class FicDriverProfile {
     private final Gamepad gamepad;
     private final FicBotContainer robot;
     private final Command driveCommand;
+    private final Command gateOverrideCommand;
+
+    private boolean previousRB = false;
     private final Command intakeInCommand;
     private final Command intakeOutCommand;
 
@@ -30,6 +33,10 @@ public class FicDriverProfile {
     ) {
         this.gamepad = gamepad;
         this.robot = robot;
+
+        gateOverrideCommand = Command.build()
+                .setStart(robot.gate::open)
+                .setEnd(endCondition -> robot.gate.close());
 
         intakeInCommand = IntakeCommands.intakeIn(robot.intake);
         intakeOutCommand = IntakeCommands.intakeOut(robot.intake);
@@ -88,6 +95,16 @@ public class FicDriverProfile {
     }
 
     public void update() {
+
+        boolean currentRB = gamepad.right_bumper;
+
+        if (currentRB && !previousRB) {
+            gateOverrideCommand.schedule();
+        } else if (!currentRB && previousRB) {
+            gateOverrideCommand.cancel();
+        }
+
+        previousRB = currentRB;
         boolean currentOptions = gamepad.options;
         boolean currentLB = gamepad.left_bumper;
 
@@ -130,6 +147,10 @@ public class FicDriverProfile {
     }
 
     public void stop() {
+
+        if (gateOverrideCommand.isScheduled()) {
+            gateOverrideCommand.cancel();
+        }
         updateIntakeStop();
         if (driveCommand.isScheduled()) {
             driveCommand.cancel();
