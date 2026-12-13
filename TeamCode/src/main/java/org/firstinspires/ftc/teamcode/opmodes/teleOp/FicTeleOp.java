@@ -45,6 +45,15 @@ public class FicTeleOp extends LinearOpMode {
 
                 Scheduler.execute();
 
+                telemetry.addData("shooter_rpm",
+                        robot.shooter.getCurrentRPM());
+
+                telemetry.addData("shooter_target",
+                        robot.shooter.getTargetRPM());
+
+                telemetry.addData("shooter_ready",
+                        robot.shooter.isAtTargetRPM());
+
                 telemetry.addData("heading",
                         robot.drivetrain.getHeadingDegrees());
 
