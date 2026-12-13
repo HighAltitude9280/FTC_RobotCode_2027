@@ -134,6 +134,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double GATE_PASS_S = 0.28, BALL_EVERY_S = 0.25;
     /** The flywheel dips this much below its target while balls leave (twin: ~50-80 rpm a ball); no dip = nothing fired. */
     static final double FIRE_DIP_RPM = 40.0;
+    /** One ball leaving: a drop of at least BALL_DIP_RPM below the running peak; the next is counted from BALL_REARM_S
+     *  later [twin; calibrate on the robot, 4.4]. */
+    static final double BALL_DIP_RPM = 25.0, BALL_REARM_S = 0.15;
 
     protected abstract boolean isBlue();
     /** Short name shown in init and telemetry (R1, R2, R3). */
@@ -446,14 +449,30 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double between = GATE_PASS_S + BALL_EVERY_S * (balls - 0.5);
         double feed = balls >= carried ? FEED_S : Math.max(between / 2 + GATE_PASS_S / 2, between - GATE_PASS_S);
         ElapsedTime f = new ElapsedTime();
+        // Count the balls by their dips: one leaving drops the flywheel BALL_DIP_RPM or more below the running peak;
+        // the next can only come BALL_REARM_S later (the gate passes one every BALL_EVERY_S).
+        double peak = robot.shooter.getCurrentRPM(), lastDip = -1.0;
+        int dips = 0;
         while (opModeIsActive() && f.seconds() < feed) {
             loop("feed");
-            minRpm = Math.min(minRpm, robot.shooter.getCurrentRPM());
+            double rpm = robot.shooter.getCurrentRPM(), now = f.seconds();
+            minRpm = Math.min(minRpm, rpm);
+            boolean armed = lastDip < 0 || now - lastDip >= BALL_REARM_S;
+            if (armed && peak - rpm >= BALL_DIP_RPM) { dips++; lastDip = now; peak = rpm; }
+            else if (armed) peak = Math.max(peak, rpm);
+            else peak = rpm;
         }
         robot.gate.close();
         robot.intake.stop();
         lastVolleyEnd = t();
         int fired = target_rpm - minRpm > FIRE_DIP_RPM ? Math.min(balls, carried) : 0;
+        // A jammed or empty intake: believe the dips, not the count loaded. The last ball's dip can come after the feed
+        // window (twin: the 4th leaves ~1.0 s after the gate opens), so a count one short is not a missing ball.
+        if (fired > 0 && dips + 1 < fired) {
+            event = "volley " + volleys + ": " + dips + " dips, " + (dips + 1) + " of " + fired + " fired";
+            fired = dips + 1;
+            carried = fired;
+        }
         int c = first ? 0 : 1;
         firstUp = first;
         inCell[c] += fired;
