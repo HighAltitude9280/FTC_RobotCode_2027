@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.controllerProfiles.FicDriverProfile;
+import org.firstinspires.ftc.teamcode.controllerProfiles.FicOperatorProfile;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 
 @TeleOp(name = "FicTeleOp", group = "Fic")
@@ -19,6 +20,9 @@ public class FicTeleOp extends LinearOpMode {
 
         FicDriverProfile driver =
                 new FicDriverProfile(gamepad1, robot);
+
+        FicOperatorProfile operator =
+                new FicOperatorProfile(gamepad2, robot);
 
         try {
             telemetry.addData("init", "ok");
@@ -36,6 +40,8 @@ public class FicTeleOp extends LinearOpMode {
 
                 robot.periodic();
                 driver.update();
+                operator.update();
+                driver.updateIntake(operator.isReverseRequested());
 
                 Scheduler.execute();
 
@@ -50,6 +56,7 @@ public class FicTeleOp extends LinearOpMode {
 
         } finally {
             driver.stop();
+            operator.stop();
             robot.stopAll();
             Scheduler.reset();
         }

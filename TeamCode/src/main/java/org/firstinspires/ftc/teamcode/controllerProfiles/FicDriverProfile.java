@@ -6,6 +6,7 @@ import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.subsystems.intake.commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain.commands.DrivetrainCommands;
 
 public class FicDriverProfile {
@@ -13,6 +14,10 @@ public class FicDriverProfile {
     private final Gamepad gamepad;
     private final FicBotContainer robot;
     private final Command driveCommand;
+    private final Command intakeInCommand;
+    private final Command intakeOutCommand;
+
+    private int intakeMode = 0;
     private final Command resetYawCommand;
     private final Command toggleScoopCommand;
 
@@ -25,6 +30,9 @@ public class FicDriverProfile {
     ) {
         this.gamepad = gamepad;
         this.robot = robot;
+
+        intakeInCommand = IntakeCommands.intakeIn(robot.intake);
+        intakeOutCommand = IntakeCommands.intakeOut(robot.intake);
 
         driveCommand = DrivetrainCommands.driveFieldCentric(
                 robot.drivetrain,
@@ -95,7 +103,34 @@ public class FicDriverProfile {
         previousLB = currentLB;
     }
 
+    public void updateIntake(boolean reverseRequested) {
+
+        int requestedMode = reverseRequested ? -1
+                : gamepad.left_trigger > 0.2 ? 1 : 0;
+
+        if (requestedMode == intakeMode) {
+            return;
+        }
+
+        if (intakeInCommand.isScheduled()) {
+            intakeInCommand.cancel();
+        }
+
+        if (intakeOutCommand.isScheduled()) {
+            intakeOutCommand.cancel();
+        }
+
+        intakeMode = requestedMode;
+
+        if (intakeMode == 1) {
+            intakeInCommand.schedule();
+        } else if (intakeMode == -1) {
+            intakeOutCommand.schedule();
+        }
+    }
+
     public void stop() {
+        updateIntakeStop();
         if (driveCommand.isScheduled()) {
             driveCommand.cancel();
         }
@@ -107,5 +142,17 @@ public class FicDriverProfile {
         if (toggleScoopCommand.isScheduled()) {
             toggleScoopCommand.cancel();
         }
+    }
+
+    private void updateIntakeStop() {
+        if (intakeInCommand.isScheduled()) {
+            intakeInCommand.cancel();
+        }
+
+        if (intakeOutCommand.isScheduled()) {
+            intakeOutCommand.cancel();
+        }
+
+        intakeMode = 0;
     }
 }
