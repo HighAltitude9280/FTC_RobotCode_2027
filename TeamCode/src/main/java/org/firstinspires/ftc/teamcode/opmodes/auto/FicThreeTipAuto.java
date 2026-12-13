@@ -560,9 +560,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  short leg in. Coming straight at it, the robot still turning or overshooting hit the wall at ~1 m/s (sim). */
     protected void approachWall(double[] at, double timeoutS) {
         double[] out = {at[0] + WALL_GAP_IN, at[1], at[2]};
-        double[] here = red(follower.pose());
-        if (Math.abs(out[1] - here[1]) < 30.0) { chain(timeoutS, out, at); return; }   // turned by `out`, no stop
-        travel(pose(out), timeoutS);                                                     // a long one by the lane
+        travel(pose(out), timeoutS);       // a short leg turns over its whole length; a long one by the lane
         drive(pose(at), 1.0);
     }
 
