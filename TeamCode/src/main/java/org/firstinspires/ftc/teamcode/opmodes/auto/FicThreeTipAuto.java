@@ -100,7 +100,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double STALL_IN = 0.15, STALL_S = 0.15, DWELL_S = 0.6;
     /** Before a creep: hold until the robot moves slower than this (in/s), at most SETTLE_MAX_S. */
     static final double SETTLE_IN_PER_S = 10.0, SETTLE_MAX_S = 0.35;
-    static final double WALL_GAP_IN = 5.0;
+    static final double WALL_GAP_IN = 5.0, WALL_DONE_IN = 1.0;   // approachWall: the square leg starts 5 in out; done within 1 in
     static final double FLOWER_PULL_S = 3.2;    // reach the base, then 4 POLLEN at ~0.5 s each (2.6 s gave 3 in the twin)
     /** No volley opens after this: nothing would leave before the robot is disabled. Balls that land after the TIP count
      *  is out of reach still stay in the CELL for TELEOP. */
@@ -561,8 +561,25 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void approachWall(double[] at, double timeoutS) {
         double[] out = {at[0] + WALL_GAP_IN, at[1], at[2]};
         double[] here = red(follower.pose());
-        if (Math.abs(out[1] - here[1]) < 30.0) { chain(timeoutS, out, at); return; }   // turned by `out`, no stop
-        travel(pose(out), timeoutS);                                                     // a long one by the lane
+        if (Math.abs(out[1] - here[1]) < 30.0) {          // turned by `out`, no stop
+            follower.follow(Paths.path(Paths.line(follower.pose(), pose(out)).linear(follower.pose(), pose(out)),
+                    Paths.line(pose(out), pose(at)).linear(pose(out), pose(at))));
+            // Pressed against the wall or the first pre-load, the follower can stay busy an inch short and burn the whole
+            // timeout (3.3 s at a partner's pre-loads, twin): done within WALL_DONE_IN, and the last WALL_GAP_IN-inch
+            // leg gets 1 s, like the stop-and-drive version.
+            ElapsedTime w = new ElapsedTime();
+            double lastLeg = -1.0;
+            while (opModeIsActive() && follower.isBusy() && w.seconds() < timeoutS) {
+                double[] r = red(follower.pose());
+                double d = Math.hypot(r[0] - at[0], r[1] - at[1]);
+                if (d < WALL_DONE_IN) break;
+                if (d < WALL_GAP_IN + 1.0 && lastLeg < 0) lastLeg = w.seconds();
+                if (lastLeg >= 0 && w.seconds() - lastLeg > 1.0) break;
+                loop("drive");
+            }
+            return;
+        }
+        travel(pose(out), timeoutS);                       // a long one by the lane
         drive(pose(at), 1.0);
     }
 
