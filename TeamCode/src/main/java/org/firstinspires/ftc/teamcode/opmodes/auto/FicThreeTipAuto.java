@@ -232,9 +232,19 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return new double[]{PARK_X, y, 180.0};
     }
 
-    /** Seconds to PARK from a RED pose. */
+    /** Seconds to PARK from a RED pose, by the path park() takes. */
     protected double parkTravelS(double[] from) {
-        return travelS(from, parkPose());
+        double[] g = parkPose();
+        if (!parkSideStep(from, g)) return travelS(from, g);
+        double[] side = {from[0], g[1], from[2]};
+        return PARK_BASE_S + (pathIn(from, side) + pathIn(side, g)) / PARK_IN_PER_S;
+    }
+
+    /** A short leg to PARK first slides along the zone to the PARK's y, holding its heading, and only then turns into the
+     *  zone: turning on the way swept a corner into a partner parked at the zone's other end (corner up to ~12 in from
+     *  the center; twin: R1/R2/R3 red, partner parking at the far end, wedged against it for up to 10 s). */
+    private static boolean parkSideStep(double[] from, double[] g) {
+        return Math.abs(g[1] - from[1]) < 30.0 && Math.abs(g[1] - from[1]) > 2.0 && Math.abs(g[0] - from[0]) > 2.0;
     }
 
     /** QUALIS: true if `seconds` more of work ending at RED pose `end` still leaves time to PARK. PLAYOFFS: always true
@@ -250,7 +260,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void park() {
         if (AUTO_S - t() < 0.5) return;
         step = "park";
-        travel(pose(parkPose()), Math.max(1.0, AUTO_S - t() - 0.1));
+        double[] f = red(follower.pose()), g = parkPose();
+        double timeout = Math.max(1.0, AUTO_S - t() - 0.1);
+        if (parkSideStep(f, g)) chain(timeout, new double[]{f[0], g[1], f[2]}, g);
+        else travel(pose(g), timeout);
     }
 
     /** One control cycle: subsystems, follower, telemetry. */
