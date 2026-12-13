@@ -1,0 +1,111 @@
+package org.firstinspires.ftc.teamcode.controllerProfiles;
+
+import static com.pedropathing.ivy.commands.Commands.instant;
+
+import com.pedropathing.ivy.Command;
+import com.qualcomm.robotcore.hardware.Gamepad;
+
+import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.subsystems.drivetrain.commands.DrivetrainCommands;
+
+public class FicDriverProfile {
+
+    private final Gamepad gamepad;
+    private final FicBotContainer robot;
+    private final Command driveCommand;
+    private final Command resetYawCommand;
+    private final Command toggleScoopCommand;
+
+    private boolean previousOptions = false;
+    private boolean previousLB = false;
+
+    public FicDriverProfile(
+            Gamepad gamepad,
+            FicBotContainer robot
+    ) {
+        this.gamepad = gamepad;
+        this.robot = robot;
+
+        driveCommand = DrivetrainCommands.driveFieldCentric(
+                robot.drivetrain,
+                this::getDriverForward,
+                this::getDriverStrafe,
+                this::getDriverTurn
+        );
+
+        resetYawCommand = instant(robot.drivetrain::resetYaw);
+        toggleScoopCommand = instant(robot.scoop::toggle);
+    }
+
+    public double getDriverForward() {
+        return -gamepad.left_stick_y * getDriveScale();
+    }
+
+    public double getDriverStrafe() {
+        return gamepad.left_stick_x * getDriveScale();
+    }
+
+    public double getDriverTurn() {
+        return gamepad.right_stick_x * getDriveScale();
+    }
+
+    private double getDriveScale() {
+        if (!gamepad.b) {
+            return 1.0;
+        }
+
+        double forward = -gamepad.left_stick_y;
+        double strafe = gamepad.left_stick_x;
+        double turn = gamepad.right_stick_x;
+        double heading = robot.drivetrain.getHeadingRadians();
+
+        double robotStrafe =
+                strafe * Math.cos(-heading)
+                - forward * Math.sin(-heading);
+
+        double robotForward =
+                strafe * Math.sin(-heading)
+                + forward * Math.cos(-heading);
+
+        double magnitude = Math.max(1.0,
+                Math.abs(robotStrafe)
+                + Math.abs(robotForward)
+                + Math.abs(turn));
+
+        return 0.5 / magnitude;
+    }
+
+    public void start() {
+        driveCommand.schedule();
+    }
+
+    public void update() {
+        boolean currentOptions = gamepad.options;
+        boolean currentLB = gamepad.left_bumper;
+
+        if (currentOptions && !previousOptions) {
+            resetYawCommand.schedule();
+        }
+
+        if (currentLB && !previousLB) {
+            toggleScoopCommand.schedule();
+        }
+
+        previousOptions = currentOptions;
+        previousLB = currentLB;
+    }
+
+    public void stop() {
+        if (driveCommand.isScheduled()) {
+            driveCommand.cancel();
+        }
+
+        if (resetYawCommand.isScheduled()) {
+            resetYawCommand.cancel();
+        }
+
+        if (toggleScoopCommand.isScheduled()) {
+            toggleScoopCommand.cancel();
+        }
+    }
+}
