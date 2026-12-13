@@ -110,6 +110,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final int[] BLUE_FIRST_TAGS = {42, 43, 44, 45}, BLUE_SECOND_TAGS = {38, 39, 40, 41};
     /** A TIP takes ~2.3 s after the last ball (twin): no "down" is trusted sooner after a volley. */
     static final double TIP_SETTLE_S = 2.5;
+    /** A watched CELL counts as still up when it showed its tags this recently (a TIP ~2.1 s after the last ball hides
+     *  them; twin: TIP 2 ~18.5 s, far FLOWER pull ends ~19.7-20.1 s). */
+    static final double WATCH_RECENT_S = 0.6;
     static final int UP_TAGS = 2;
     /** On the aim pose this long with the camera connected and none of the CELL's tags in view = down. With the CELL down
      *  the camera may see no tag at all, so "no result" counts as none (a disconnected camera never triggers it). */
@@ -143,6 +146,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected int[] need = {FIRST_START_NEED, TIP_NEED};
     /** The last TIP we counted but the camera has not seen: that CELL, and its count and need before the TIP. */
     private int suspect = -1, suspectIn = 0, suspectNeed = 0;
+    private int watchCell = -1;
+    private double watchUpT = -10.0;
     protected int fallbacks = 0;
     /** Balls believed in the robot: 4 after a pickup (no ball sensors), less what the volleys fired. */
     protected int carried = BALLS_PER_VOLLEY;
@@ -226,10 +231,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return t() + seconds + parkTravelS(end) <= AUTO_S - PARK_MARGIN_S;
     }
 
-    /** QUALIS: always, as early as the route allows. PLAYOFFS: only if it still fits before the AUTO ends. */
+    /** Both modes go to PARK when the route ends: QUALIS has kept the time for it (fits()); PLAYOFFS has not, and tries
+     *  anyway, since a late try costs nothing (twin: the straight-line estimate it used to skip with left PARK at 23 %
+     *  of the PLAYOFFS runs when 70 % made it). */
     protected void park() {
-        double[] here = red(follower.pose());
-        if (mode == Mode.PLAYOFFS && AUTO_S - t() < parkTravelS(here)) return;
+        if (AUTO_S - t() < 0.5) return;
         step = "park";
         travel(pose(parkPose()), Math.max(1.0, AUTO_S - t() - 0.1));
     }
@@ -238,6 +244,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void loop(String what) {
         robot.periodic();
         follower.update();
+        if (watchCell >= 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isNewFrame()
+                && robot.limelight.hasFreshResult()) {
+            int n = 0;
+            for (int id : tagsOf(watchCell == 0)) if (robot.limelight.seesTag(id)) n++;
+            if (n >= UP_TAGS) watchUpT = t();
+        }
         double[] r = red(follower.pose());
         telemetry.addData("step", step);
         telemetry.addData("t", "%.2f", t());
@@ -264,10 +276,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void travel(Pose to, double timeoutS) {
         double[] f = red(follower.pose()), g = red(to);
         if (Math.abs(g[1] - f[1]) < 30.0) { drive(to, timeoutS); return; }
-        // Into the lane and turned within the first 15 in, then straight along it: a turn spread over the whole leg
-        // swept the robot's corner into a partner beside the near end of the LOADING ZONE.
-        double[] in = {LANE_X_IN, f[1] + Math.copySign(15.0, g[1] - f[1]), g[2]};
-        double[] up = {LANE_X_IN, g[1], g[2]};
+        // Into the lane and turned within the first 15 in, then straight along it square to the field (0/90/180/270
+        // deg), turning to the final heading on the last leg: a robot turned 30 deg in the lane sweeps its corner to
+        // x ~15.7 in and pushed a partner beside the near end of the LOADING ZONE (box to x ~17.5 in) for 5 s (twin).
+        double laneH = Math.round(g[2] / 90.0) * 90.0;
+        double[] in = {LANE_X_IN, f[1] + Math.copySign(15.0, g[1] - f[1]), laneH};
+        double[] up = {LANE_X_IN, g[1], Math.abs(g[0] - LANE_X_IN) < 1.0 ? g[2] : laneH};
         if (Math.abs(g[0] - LANE_X_IN) < 1.0) chain(timeoutS, in, up);   // a zero-length last leg stalls the follower
         else chain(timeoutS, in, up, g);
     }
@@ -317,17 +331,29 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     }
 
     private boolean shoot(double travelTimeoutS, boolean mayUnload) {
+        if (carried <= 0) return false;                         // nothing to shoot (a spare already took the load)
         boolean first = firstUp;
         double[] aim = aimFor(first);
         if (t() > LAST_RELEASE_S || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
         double[] here = red(follower.pose());
-        if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0)                                    // no zero-length leg
-            travel(pose(aim), Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0));
+        if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0) {                                  // no zero-length leg
+            double timeout = Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0);
+            // QUALIS: a leg that runs late (blocked) gives up when the volley and PARK would no longer fit.
+            if (mode == Mode.QUALIS) timeout = Math.min(timeout, Math.max(0.5, AUTO_S - PARK_MARGIN_S - parkTravelS(aim) - VOLLEY_S - t()));
+            travel(pose(aim), timeout);
+            if (!fits(VOLLEY_S, aim)) return false;
+        }
         int r = volley(aim, first, true, carried);
         if (r >= 0) return r > 0;
         // The CELL it came for is down: the other one is up (a TIP it did not count, or a partner's).
         fallbacks++;
         event = "fallback " + (first ? "FIRST" : "SECOND") + " down -> " + (first ? "SECOND" : "FIRST");
+        return recover(first, aim, mayUnload);
+    }
+
+    /** The CELL `first` (believed up, aimed from `aim`) is down, so the other one is up: shoot it what it still lacks and
+     *  unload the rest to the CELL its TIP raises. */
+    private boolean recover(boolean first, double[] aim, boolean mayUnload) {
         firstUp = !first;
         confirmed = true;
         int o = first ? 1 : 0;
@@ -337,7 +363,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         suspect = -1;
         double[] other = aimFor(!first);
         if (t() > LAST_RELEASE_S || !fits(travelS(aim, other) + VOLLEY_S, other)) return false;
-        travel(pose(other), 1.5 * travelS(aim, other) + 1.0);
+        double[] here = red(follower.pose());
+        if (Math.hypot(here[0] - other[0], here[1] - other[1]) > 2.0)                               // no zero-length leg
+            travel(pose(other), 1.5 * travelS(here, other) + 1.0);
         // The first CELL (3 NECTAR) that did not tip lacks 1-2 POLLEN: send 2, keep the rest for the CELL its TIP raises.
         // An empty CELL's shortfall is unknown: send everything.
         int n = recount && need[o] == FIRST_START_NEED ? 2 : carried;
@@ -418,6 +446,30 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return fired;
     }
 
+    /** Watch for the CELL `c` (true = first) during the next pickup: every fresh camera frame from TIP_SETTLE_S after
+     *  the last volley that shows >= UP_TAGS of that CELL's tags is timed (FLOWER far press pose: 4 of the second CELL's
+     *  tags when it is up, none when it is down; sim). */
+    protected void watch(boolean c) {
+        watchCell = c ? 0 : 1; watchUpT = -10.0;
+    }
+
+    /** Spare after a watched pickup: if the CELL `c` it believed it had tipped was still seen up at the end of the
+     *  pickup (a frame with >= UP_TAGS of its tags in the last WATCH_RECENT_S; a CELL that tips stops showing them),
+     *  that TIP did not happen. The belief goes back to "c is up, one short" and the next shoot() goes there with the
+     *  load (its own look still checks it: a wrong "up" ends in the normal fallback). Nothing seen: the route goes on. */
+    protected void spareIfStillUp(boolean c) {
+        int ci = c ? 0 : 1;
+        boolean seenUp = watchCell == ci && t() - watchUpT <= WATCH_RECENT_S;
+        watchCell = -1;
+        if (!seenUp || firstUp == c || carried == 0 || suspect != ci) return;
+        fallbacks++;
+        event = "spare: " + (c ? "FIRST" : "SECOND") + " still up";
+        firstUp = c;
+        need[ci] = suspectNeed; inCell[ci] = need[ci] - 1;
+        inCell[1 - ci] = 0; need[1 - ci] = TIP_NEED;
+        suspect = -1;
+    }
+
     /** Counted as a TIP of CELL c: the other one rises, empty. Kept as a suspect until the camera sees it. */
     private void countTip(int c) {
         firstUp = c == 1; confirmed = false;
@@ -426,11 +478,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         inCell[1 - c] = 0; need[1 - c] = TIP_NEED;
     }
 
-    /** PLAYOFFS and QUALIS: is a TIP of the CELL believed up still reachable with `ballsComing` more POLLEN? (A TIP is 20
-     *  and PARK 5: worth trying when P(TIP) > 0.25; with the balls short P is 0, and with enough the route's measured
-     *  P is above that, measured in the sim.) */
+    /** PLAYOFFS and QUALIS: is a TIP of the CELL believed up still reachable with `ballsComing` more POLLEN? A TIP is 20
+     *  and PARK 5: a pickup is worth it when P(TIP) > 0.25. With enough balls the routes' measured P is above that.
+     *  With the balls short, the only way to a TIP is that the last counted TIP did not happen (the shot pose's look
+     *  then finds that CELL one short): measured P ~0.23 for TIP 2 (28 of 120 R2 runs, sim), so it
+     *  parks instead. */
     protected boolean tipReachable(int ballsComing) {
-        if (!confirmed) return true;                   // the belief may be wrong until the camera has seen it
         int c = firstUp ? 0 : 1;
         return need[c] - inCell[c] <= ballsComing;
     }
