@@ -25,6 +25,12 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *  - mode: X = QUALIS (PARK always: a volley that would leave no time to park is skipped), Y = PLAYOFFS (every volley
  *    that can still TIP; PARK only with time left). Default QUALIS.
  *
+ * Fallback ("shoot at the CELL that is up"): the AUTO keeps a belief of which CELL is up from what it fired (a volley
+ * that dips the flywheel fired its balls; a CELL tips with TIP_NEED POLLEN) and checks it with the Limelight before
+ * every volley, from the aim pose: >= 2 of that CELL's tags in view = up, none for LOOK_S with the camera connected = down
+ * (twin, 12-dic: from both shot poses, both alliances and both tag layouts). If the CELL it came for is down, it shoots
+ * the other one. Before a pickup, a TIP that the balls still to come cannot reach is not worth it: the route parks.
+ *
  * A partner beside the LOADING ZONE leaves its 4 pre-loads on the TILES along its face toward the zone, each touching
  * it (G304.G). The drive team asks it to lay them starting ~3.5 in from the side wall [supuesto]: the Fic's centre cannot
  * get closer than ~9 in to the wall and its intake catches +-7.3 in around the centre.
@@ -95,6 +101,26 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double VOLLEY_S = SETTLE_S + FEED_S + 0.3;
     static final double AIM_IN = 1.0, AIM_DEG = 1.5;   // on the aim pose before a volley
 
+    /** Tags under each CELL (manual 9.9: tag36h11, IDs 30-45), seen in the twin from our shot poses [supuesto: which ID
+     *  is under which CELL on the real field follows the simulator's field model; check on the field]. */
+    static final int[] RED_FIRST_TAGS = {34, 35, 36, 37}, RED_SECOND_TAGS = {30, 31, 32, 33};
+    static final int[] BLUE_FIRST_TAGS = {42, 43, 44, 45}, BLUE_SECOND_TAGS = {38, 39, 40, 41};
+    /** A TIP takes ~2.3 s after the last ball (twin): no "down" is trusted sooner after a volley. */
+    static final double TIP_SETTLE_S = 2.5;
+    static final int UP_TAGS = 2;
+    /** On the aim pose this long with the camera connected and none of the CELL's tags in view = down. With the CELL down
+     *  the camera may see no tag at all, so "no result" counts as none (a disconnected camera never triggers it). */
+    static final double LOOK_S = 0.3;
+    /** POLLEN that tip a CELL: the first one starts with 3 NECTAR and tips with 3; an empty one with 8 (twin, 12-dic:
+     *  3 NECTAR + 2 POLLEN and 7 POLLEN do not tip). */
+    static final int FIRST_START_NEED = 3, TIP_NEED = 8, BALLS_PER_VOLLEY = 4;
+    /** Partial volley: the gate lets balls through from GATE_PASS_S after the open command, one every BALL_EVERY_S, and
+     *  stops them GATE_PASS_S after the close command [twin gate: 0.56 s stroke, passing at half; calibrate on the robot,
+     *  4.4]. */
+    static final double GATE_PASS_S = 0.28, BALL_EVERY_S = 0.25;
+    /** The flywheel dips this much below its target while balls leave (twin: ~50-80 rpm a ball); no dip = nothing fired. */
+    static final double FIRE_DIP_RPM = 40.0;
+
     protected abstract boolean isBlue();
     /** Short name shown in init and telemetry (R1, R2, R3). */
     protected abstract String routeName();
@@ -108,6 +134,20 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected Partner partner = Partner.NONE;
     protected Mode mode = Mode.QUALIS;
     protected int volleys = 0;
+    /** Belief: which CELL is up (true = the first, the one SHOOT_FIRST faces) and the POLLEN in each since it rose. */
+    protected boolean firstUp = true;
+    protected int[] inCell = {0, 0};
+    protected int[] need = {FIRST_START_NEED, TIP_NEED};
+    /** The last TIP we counted but the camera has not seen: that CELL, and its count and need before the TIP. */
+    private int suspect = -1, suspectIn = 0, suspectNeed = 0;
+    protected int fallbacks = 0;
+    /** Balls believed in the robot: 4 after a pickup (no ball sensors), less what the volleys fired. */
+    protected int carried = BALLS_PER_VOLLEY;
+    /** The camera has seen which CELL is up since the belief last changed by counting. */
+    protected boolean confirmed = true;
+    protected String event = "-";
+    private double lastVolleyEnd = -10.0;
+    private int lookFrames = 0, lookBest = 0;
 
     protected Pose pose(double[] p) {
         PoseFactory f = PoseFactory.degrees();
@@ -204,6 +244,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         telemetry.addData("pose", "%.1f %.1f %.1f", r[0], r[1], r[2]);
         telemetry.addData("partner", partner.name());
         telemetry.addData("mode", mode.name());
+        telemetry.addData("cell", firstUp ? "FIRST" : "SECOND");
+        telemetry.addData("event", event);
+        telemetry.addData("look", "%d/%d", lookBest, lookFrames);
         telemetry.update();
     }
 
@@ -242,32 +285,167 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         while (opModeIsActive() && follower.isBusy() && w.seconds() < timeoutS) loop("drive");
     }
 
+    /** Aim pose for a CELL (true = first). Routes may shoot from other points. */
+    protected double[] aimFor(boolean first) {
+        return first ? SHOOT_FIRST : SHOOT_SECOND;
+    }
+
+    private int[] tagsOf(boolean first) {
+        if (isBlue()) return first ? BLUE_FIRST_TAGS : BLUE_SECOND_TAGS;
+        return first ? RED_FIRST_TAGS : RED_SECOND_TAGS;
+    }
+
+    /** Seconds to drive between two RED poses (same estimate as PARK). */
+    protected double travelS(double[] from, double[] to) {
+        return PARK_BASE_S + Math.hypot(to[0] - from[0], to[1] - from[1]) / PARK_IN_PER_S;
+    }
+
+    /** One volley at the CELL believed up: drive to its aim pose, look; if it is down, shoot the other one instead. When
+     *  that CELL needs fewer balls than the robot carries, only those leave (partial volley) and the rest go to the CELL
+     *  that rises after its TIP. Returns false when nothing was fired (too late, or no time to PARK in QUALIS). */
+    protected boolean shoot(double travelTimeoutS) {
+        return shoot(travelTimeoutS, true);
+    }
+
+    private boolean shoot(double travelTimeoutS, boolean mayUnload) {
+        boolean first = firstUp;
+        double[] aim = aimFor(first);
+        if (t() > LAST_RELEASE_S || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
+        double[] here = red(follower.pose());
+        if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0)                                    // no zero-length leg
+            travel(pose(aim), Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0));
+        int r = volley(aim, first, true, carried);
+        if (r >= 0) return r > 0;
+        // The CELL it came for is down: the other one is up (a TIP it did not count, or a partner's).
+        fallbacks++;
+        event = "fallback " + (first ? "FIRST" : "SECOND") + " down -> " + (first ? "SECOND" : "FIRST");
+        firstUp = !first;
+        confirmed = true;
+        int o = first ? 1 : 0;
+        boolean recount = suspect == o;
+        if (recount) { need[o] = suspectNeed; inCell[o] = need[o] - 1; }  // the TIP we counted did not happen: >= 1 short
+        else { inCell[o] = 0; need[o] = TIP_NEED; }                       // a TIP we did not count (a partner's)
+        suspect = -1;
+        double[] other = aimFor(!first);
+        if (t() > LAST_RELEASE_S || !fits(travelS(aim, other) + VOLLEY_S, other)) return false;
+        travel(pose(other), 1.5 * travelS(aim, other) + 1.0);
+        // The first CELL (3 NECTAR) that did not tip lacks 1-2 POLLEN: send 2, keep the rest for the CELL its TIP raises.
+        // An empty CELL's shortfall is unknown: send everything.
+        int n = recount && need[o] == FIRST_START_NEED ? 2 : carried;
+        int fired = volley(other, !first, false, Math.min(n, carried));
+        if (fired > 0 && carried > 0 && mayUnload) {
+            if (recount && inCell[o] < need[o]) inCell[o] = need[o];       // what it still lacked went in: count its TIP
+            if (inCell[o] >= need[o]) countTip(o);
+            event = "unload " + carried + " -> " + (firstUp ? "FIRST" : "SECOND");
+            shoot(3.0, false);
+        }
+        return fired > 0;
+    }
+
     /** Holds the aim pose until the robot is on it and the flywheel is at speed (both bounded by SPINUP_S), opens the
-     *  gate and feeds for FEED_S, closes it. Skipped after LAST_RELEASE_S, and in QUALIS when it would leave no time to
-     *  PARK. A path can end a few degrees off: at 1 m, 5 deg puts the ball ~9 cm aside, so the hold finishes the turn
-     *  before the gate opens. Returns whether it fired. */
-    protected boolean volley(double[] aim) {
-        if (t() > LAST_RELEASE_S || !fits(VOLLEY_S, aim)) return false;
+     *  gate and feeds for FEED_S, closes it. With look, it also reads the CELL's tags while it settles: when they say
+     *  the CELL is down (none for LOOK_S on the aim, at least TIP_SETTLE_S after the last volley) it does not
+     *  fire and returns -1. Else returns the balls it believes it fired (0 if the flywheel did not dip). A path can end a
+     *  few degrees off: at 1 m, 5 deg puts the ball ~9 cm aside, so the hold finishes the turn before the gate opens. */
+    protected int volley(double[] aim, boolean first, boolean look, int balls) {
+        if (t() > LAST_RELEASE_S) return 0;
         Pose target = pose(aim);
         follower.hold(target);
         ElapsedTime w = new ElapsedTime();
         double settled = -1;
-        while (opModeIsActive() && w.seconds() < SPINUP_S && t() < LAST_RELEASE_S) {
+        int frames = 0, best = 0;
+        double onAimS = 0, lastT = t();
+        int[] ids = tagsOf(first);
+        lookFrames = 0; lookBest = 0;
+        while (opModeIsActive() && t() < LAST_RELEASE_S) {
             loop("aim");
             double[] r = red(follower.pose());
             double dh = Math.abs(Math.IEEEremainder(r[2] - aim[2], 360.0));
             boolean onAim = Math.hypot(r[0] - aim[0], r[1] - aim[1]) < AIM_IN && dh < AIM_DEG;
-            if (onAim && robot.shooter.isAtTargetRPM()) { if (settled < 0) settled = w.seconds(); if (w.seconds() - settled >= SETTLE_S) break; }
-            else settled = -1;
+            double now = t();
+            if (onAim) onAimS += now - lastT; else onAimS = 0;
+            lastT = now;
+            if (look && onAim && robot.limelight.isNewFrame() && robot.limelight.hasFreshResult()) {
+                int n = 0;
+                for (int id : ids) if (robot.limelight.seesTag(id)) n++;
+                frames++; best = Math.max(best, n); lookFrames = frames; lookBest = best;
+                if (best >= UP_TAGS) { confirmed = true; suspect = -1; }
+            }
+            boolean down = look && best == 0 && onAimS >= LOOK_S && t() - lastVolleyEnd >= TIP_SETTLE_S
+                    && robot.limelight.isConnected();
+            if (down) return -1;
+            boolean settledLook = !look || best >= UP_TAGS || !robot.limelight.isConnected()
+                    || (onAimS >= LOOK_S && t() - lastVolleyEnd >= TIP_SETTLE_S);
+            if (onAim && robot.shooter.isAtTargetRPM() && settledLook) {
+                if (settled < 0) settled = w.seconds();
+                if (w.seconds() - settled >= SETTLE_S) break;
+            } else settled = -1;
+            if (w.seconds() >= SPINUP_S + (look ? TIP_SETTLE_S : 0.0)) break;   // bounded: fire anyway
         }
+        double target_rpm = robot.shooter.getTargetRPM(), minRpm = target_rpm;
         robot.gate.open();
         robot.intake.intakeIn();
         volleys++;
+        // All of them: FEED_S. Fewer: close so the gate stops the next one (see GATE_PASS_S).
+        // The gate must be back under half stroke between ball `balls` and the next: a close before the full stroke
+        // (2 GATE_PASS_S) takes as long to get back as it opened past half; after it, GATE_PASS_S.
+        double between = GATE_PASS_S + BALL_EVERY_S * (balls - 0.5);
+        double feed = balls >= carried ? FEED_S : Math.max(between / 2 + GATE_PASS_S / 2, between - GATE_PASS_S);
         ElapsedTime f = new ElapsedTime();
-        while (opModeIsActive() && f.seconds() < FEED_S) loop("feed");
+        while (opModeIsActive() && f.seconds() < feed) {
+            loop("feed");
+            minRpm = Math.min(minRpm, robot.shooter.getCurrentRPM());
+        }
         robot.gate.close();
         robot.intake.stop();
-        return true;
+        lastVolleyEnd = t();
+        int fired = target_rpm - minRpm > FIRE_DIP_RPM ? Math.min(balls, carried) : 0;
+        int c = first ? 0 : 1;
+        firstUp = first;
+        inCell[c] += fired;
+        carried -= fired;
+        if (fired == 0) { event = "volley " + volleys + ": nothing fired"; carried = 0; }
+        if (inCell[c] >= need[c]) countTip(c);
+        return fired;
+    }
+
+    /** Counted as a TIP of CELL c: the other one rises, empty. Kept as a suspect until the camera sees it. */
+    private void countTip(int c) {
+        firstUp = c == 1; confirmed = false;
+        suspect = c; suspectIn = inCell[c]; suspectNeed = need[c];
+        inCell[c] = 0; need[c] = TIP_NEED;
+        inCell[1 - c] = 0; need[1 - c] = TIP_NEED;
+    }
+
+    /** PLAYOFFS and QUALIS: is a TIP of the CELL believed up still reachable with `ballsComing` more POLLEN? (A TIP is 20
+     *  and PARK 5: worth trying when P(TIP) > 0.25; with the balls short P is 0, and with enough the route's measured
+     *  P is above that, measured in the sim.) */
+    protected boolean tipReachable(int ballsComing) {
+        if (!confirmed) return true;                   // the belief may be wrong until the camera has seen it
+        int c = firstUp ? 0 : 1;
+        return need[c] - inCell[c] <= ballsComing;
+    }
+
+    /** A pickup is worth it when its volley still opens before LAST_RELEASE_S (QUALIS: and PARK still fits after it) and
+     *  a TIP is reachable with the `ballsComing` POLLEN of this and the later pickups. The pickup starts at `start`,
+     *  works `workS` and ends at `end`; the volley is at the CELL believed up. */
+    protected boolean worth(double[] start, double workS, double[] end, int ballsComing) {
+        double[] aim = aimFor(firstUp);
+        double toVolley = travelS(red(follower.pose()), start) + workS + travelS(end, aim);
+        return t() + toVolley + SETTLE_S + LOOK_S <= LAST_RELEASE_S && fits(toVolley + VOLLEY_S, aim)
+                && tipReachable(ballsComing);
+    }
+
+    /** worth() for a FLOWER pull (pull()). */
+    protected boolean worthPull(double[] at, int ballsComing) {
+        double h = Math.toRadians(at[2]);
+        double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
+        return worth(pre, FLOWER_PULL_S, at, ballsComing);
+    }
+
+    /** worth() for the GARDEN (garden()). */
+    protected boolean worthGarden(int ballsComing) {
+        return worth(GARDEN_PRE, CREEP_S + DWELL_S, new double[]{GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0}, ballsComing);
     }
 
     /** Nose-in pickup of a line of balls against a wall or the partner: creep forward with the intake on, holding the
@@ -296,13 +474,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** The partner's 4 pre-loads, wherever the init selection says they are. Ends at the pickup, ready for chainOut(). */
     protected void partnerPickup() {
+        carried = BALLS_PER_VOLLEY;
         switch (partner) {
             case TOP:
-                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_FAR_PRE_Y, 90.0}), 3.5);
+                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_FAR_PRE_Y, 90.0}), 4.5);
                 creep(false, PARTNER_FAR_STOP_Y, +1, 2.5);
                 break;
             case BOTTOM:
-                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_NEAR_PRE_Y, 270.0}), 3.5);
+                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_NEAR_PRE_Y, 270.0}), 4.5);
                 creep(false, PARTNER_NEAR_STOP_Y, -1, 2.5);
                 break;
             default:
@@ -316,7 +495,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** From the partner pick-up to `to` (RED) as one path, first straight away from the wall or the partner so the turn
      *  does not sweep it. */
-    protected void leavePartnerPickup(double timeoutS, double[] to) {
+    protected void leavePartnerPickup(double timeoutS) {
+        double[] to = aimFor(firstUp);
         double[] r = red(follower.pose());
         double[] out;
         if (partner == Partner.NONE) out = new double[]{LZ_EXIT_X_IN, r[1], 180.0};
@@ -330,8 +510,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void pull(double[] at) {
         double h = Math.toRadians(at[2]);
         double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
-        travel(pose(pre), 3.0);
+        travel(pose(pre), 1.5 * travelS(red(follower.pose()), pre) + 1.0);
         robot.intake.intakeIn();
+        carried = BALLS_PER_VOLLEY;
         Pose press = pose(at);
         follower.follow(Paths.line(follower.pose(), press).constant(press));
         ElapsedTime w = new ElapsedTime();
@@ -342,6 +523,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** The GARDEN's 4 POLLEN against the audience wall. */
     protected void garden() {
+        carried = BALLS_PER_VOLLEY;
         drive(pose(GARDEN_PRE), 1.5);
         creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);
     }
