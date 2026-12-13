@@ -85,10 +85,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  and a partner beside the near end of the LOADING ZONE (box to x ~15) while the robot turns (+-11.9 in at
      *  45 deg). */
     static final double LANE_X_IN = 28.0;
-    /** The turn into the lane spreads over this much of the leg: over 15 in, a 90-120 deg turn at speed asked for
-     *  2300-3000 deg/s^2 of yaw and 11 m/s^2 at the corner, above what the wheels give (mu g / wheel radius ~2285 deg/s^2,
-     *  mu g 9.81 m/s^2; sim, free motion). Yaw acceleration goes as 1 / this length. */
-    static final double LANE_IN_IN = 24.0;
+    /** The turn into the lane spreads over LANE_IN_PER_90_IN per 90 deg of turn (15-40 in): over 15 in, a 90-120 deg
+     *  turn at speed asked for 2300-3000 deg/s^2 of yaw and 11 m/s^2 at the corner, above what the wheels give
+     *  (mu g / wheel radius ~2285 deg/s^2, mu g 9.81 m/s^2; sim, free motion). Yaw acceleration goes as turn / length:
+     *  24 in for 90 deg still gave 2350. */
+    static final double LANE_IN_PER_90_IN = 28.0;
 
     /** One speed for every volley of the AUTO (burst study: best shared rpm for both shot poses, twin). */
     static final double RPM = 2030.0;
@@ -99,6 +100,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double STALL_IN = 0.15, STALL_S = 0.15, DWELL_S = 0.6;
     /** Before a creep: hold until the robot moves slower than this (in/s), at most SETTLE_MAX_S. */
     static final double SETTLE_IN_PER_S = 10.0, SETTLE_MAX_S = 0.35;
+    static final double WALL_GAP_IN = 5.0;
     static final double FLOWER_PULL_S = 3.2;    // reach the base, then 4 POLLEN at ~0.5 s each (2.6 s gave 3 in the twin)
     /** No volley opens after this: nothing would leave before the robot is disabled. Balls that land after the TIP count
      *  is out of reach still stay in the CELL for TELEOP. */
@@ -282,11 +284,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void travel(Pose to, double timeoutS) {
         double[] f = red(follower.pose()), g = red(to);
         if (Math.abs(g[1] - f[1]) < 30.0) { drive(to, timeoutS); return; }
-        // Into the lane and turned within the first LANE_IN_IN, then straight along it square to the field (0/90/180/270
+        // Into the lane and turned within the first laneIn() inches, then straight along it square to the field (0/90/180/270
         // deg), turning to the final heading on the last leg: a robot turned 30 deg in the lane sweeps its corner to
         // x ~15.7 in and pushed a partner beside the near end of the LOADING ZONE (box to x ~17.5 in) for 5 s (twin).
         double laneH = Math.round(g[2] / 90.0) * 90.0;
-        double[] in = {LANE_X_IN, f[1] + Math.copySign(LANE_IN_IN, g[1] - f[1]), laneH};
+        double[] in = {LANE_X_IN, f[1] + Math.copySign(laneIn(f, g), g[1] - f[1]), laneH};
         double[] up = {LANE_X_IN, g[1], Math.abs(g[0] - LANE_X_IN) < 1.0 ? g[2] : laneH};
         if (Math.abs(g[0] - LANE_X_IN) < 1.0) chain(timeoutS, in, up);   // a zero-length last leg stalls the follower
         else chain(timeoutS, in, up, g);
@@ -322,10 +324,19 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return PARK_BASE_S + pathIn(from, to) / PARK_IN_PER_S;
     }
 
+    /** How far along a long leg the robot reaches the lane, turned square: in proportion to the turn (see
+     *  LANE_IN_PER_90_IN), 15-40 in, and short of the end. */
+    protected static double laneIn(double[] f, double[] g) {
+        double laneH = Math.round(g[2] / 90.0) * 90.0;
+        double turn = Math.abs(Math.IEEEremainder(laneH - f[2], 360.0));
+        double d = Math.max(15.0, Math.min(40.0, LANE_IN_PER_90_IN * turn / 90.0));
+        return Math.min(d, Math.abs(g[1] - f[1]) - 6.0);
+    }
+
     /** Length of the path travel() drives between two RED poses: straight, or by the lane for long legs. */
     protected static double pathIn(double[] f, double[] g) {
         if (Math.abs(g[1] - f[1]) < 30.0) return Math.hypot(g[0] - f[0], g[1] - f[1]);
-        double inY = f[1] + Math.copySign(LANE_IN_IN, g[1] - f[1]);
+        double inY = f[1] + Math.copySign(laneIn(f, g), g[1] - f[1]);
         return Math.hypot(LANE_X_IN - f[0], inY - f[1]) + Math.abs(g[1] - inY) + Math.abs(g[0] - LANE_X_IN);
     }
 
@@ -545,16 +556,24 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         robot.intake.stop();
     }
 
+    /** To a pose 0.5 in from the side wall (x ~ 8.5-9.5 in): first, already square, to WALL_GAP_IN farther out, then a
+     *  short leg in. Coming straight at it, the robot still turning or overshooting hit the wall at ~1 m/s (sim). */
+    protected void approachWall(double[] at, double timeoutS) {
+        double[] out = {at[0] + WALL_GAP_IN, at[1], at[2]};
+        travel(pose(out), timeoutS);       // a short leg turns over its whole length; a long one by the lane
+        drive(pose(at), 1.0);
+    }
+
     /** The partner's 4 pre-loads, wherever the init selection says they are. Ends at the pickup, ready for chainOut(). */
     protected void partnerPickup() {
         carried = BALLS_PER_VOLLEY;
         switch (partner) {
             case TOP:
-                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_FAR_PRE_Y, 90.0}), 4.5);
+                approachWall(new double[]{PARTNER_PICK_X, PARTNER_FAR_PRE_Y, 90.0}, 4.5);
                 creep(false, PARTNER_FAR_STOP_Y, +1, 2.5);
                 break;
             case BOTTOM:
-                travel(pose(new double[]{PARTNER_PICK_X, PARTNER_NEAR_PRE_Y, 270.0}), 4.5);
+                approachWall(new double[]{PARTNER_PICK_X, PARTNER_NEAR_PRE_Y, 270.0}, 4.5);
                 creep(false, PARTNER_NEAR_STOP_Y, -1, 2.5);
                 break;
             default:
@@ -597,7 +616,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** The GARDEN's 4 POLLEN against the audience wall. */
     protected void garden() {
         carried = BALLS_PER_VOLLEY;
-        drive(pose(GARDEN_PRE), 1.5);
+        approachWall(GARDEN_PRE, 2.0);
         creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);
     }
 }
