@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * Fic Bot AutoShoot test (Kanban 3.4): hold RT to run {@link FicAutoShoot} (turn onto the raised CELL with the
  * Limelight, then the burst of 4); release RT to cancel. Otherwise the left stick drives and the right stick turns,
  * robot-centric. Telemetry shows every step so far (state@t/rpm) the aim error, and every tag in view as id:tx/ty, which is how
- * {@link FicAutoShoot#AIM_TX_DEG} and {@link FicAutoShoot#RAISED_TY_DEG} are calibrated: place the robot at the AUTO's
+ * {@link FicAutoShoot#AIM_TX_A_DEG}, {@link FicAutoShoot#AIM_TX_B_DEG} and {@link FicAutoShoot#RAISED_TY_DEG} are calibrated: place the robot at the AUTO's
  * shot pose for a CELL and read each tag's tx and ty.
  *
  * Init: X = BLUE, B = RED (default RED).
@@ -54,6 +54,7 @@ public class FicAutoShootTest extends LinearOpMode {
                 telemetry.addData("autoshoot", s);
                 telemetry.addData("t", "%.2f", clock.seconds());
                 telemetry.addData("aim_err", "%.2f", shoot.lastErrDeg());
+                telemetry.addData("target", shoot.targetCell());
                 StringBuilder tags = new StringBuilder();
                 for (int id : robot.limelight.visibleTagIds())
                     tags.append(String.format(java.util.Locale.US, "%d:%.2f/%.2f ", id, robot.limelight.tagTxDeg(id),

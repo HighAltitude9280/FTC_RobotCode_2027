@@ -11,12 +11,14 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * ready sooner).
  *
  * Steps, one {@link #update(boolean)} per loop:
- *  - ALIGN: of our alliance's 8 CELL tags (4 under each CELL), the raised CELL is the one whose tags in view sit
- *    lower in the image: mean ty under {@link #RAISED_TY_DEG} (both CELLs can show tags, so counting them picks the
- *    wrong one). The aim error is the mean, over that CELL's tags in view, of tx minus the tag's tx with the robot
- *    aimed ({@link #aimTxDeg(int)}), so it does not jump when a tag enters or leaves the image. The robot turns in
- *    place until the error is within {@link #TX_TOL_DEG} for {@link #ALIGNED_S}, or {@link #ALIGN_MAX_S} passes.
- *    Without a raised CELL's calibrated tag in view it does not turn and goes on: the driver aimed by hand.
+ *  - ALIGN: of our alliance's 8 CELL tags (4 under each CELL), the raised CELL's tags sit low in the image (mean ty
+ *    under {@link #RAISED_TY_DEG}) and the lowered CELL's sit high; both CELLs can show tags, so counting them picks
+ *    the wrong one. The target is the CELL whose tags read raised or, if only the lowered CELL's tags are in view, the
+ *    other one (the HIVE is a seesaw). The aim error is the mean, over all 8 tags in view, of tx minus that tag's tx
+ *    with the robot aimed at the target ({@link #aimTxDeg(boolean, int)}), so it does not jump when a tag enters or
+ *    leaves the image, and the lowered CELL's tags still aim when the raised CELL's are out of the image. The robot
+ *    turns in place until the error is within {@link #TX_TOL_DEG} for {@link #ALIGNED_S}, or {@link #ALIGN_MAX_S}
+ *    passes. Without a calibrated tag in view it does not turn and goes on: the driver aimed by hand.
  *  - SPINUP: the flywheel (set at the start) holds {@link #RPM} within its tolerance for {@link #SETTLE_S}, at most
  *    {@link #SPINUP_MAX_S}.
  *  - FEED: gate open and intake in for {@link #FEED_S}; then gate closed, intake off: DONE.
@@ -32,17 +34,22 @@ public class FicAutoShoot {
     /** Burst RPM [twin: one RPM for both CELLs from ~1.0-1.1 m, the AUTO's]. */
     public static double RPM = 2030.0;
     /**
-     * tx of each CELL tag (ids 30-45) with the robot at the AUTO's shot pose for that CELL, NaN where the tag is not in
-     * view there [twin, read with FicAutoShootTest: CELL A at FicThreeTipAuto.SHOOT_SECOND (30, 113.9, 135) and CELL B
-     * at SHOOT_FIRST (19.1, 32.7, 210), RED Pedro; 36 and 43 are hidden at A and interpolated from their neighbours].
-     * To measure on the robot the same way (Kanban 4.4). The camera is off the shooter's axis, so the right tx drifts
-     * with distance: these are for ~1.0-1.1 m.
+     * tx of each CELL tag (ids 30-45) with the robot at the AUTO's shot pose for CELL A raised, NaN where the tag is
+     * not in view there [twin, read with FicAutoShootTest at FicThreeTipAuto.SHOOT_SECOND (30, 113.9, 135), RED Pedro,
+     * mean of two frames; 36 and 43 are hidden there and interpolated from their neighbours]. To measure on the robot
+     * the same way (Kanban 4.4). The camera is off the shooter's axis, so these are for ~1.0-1.1 m.
      */
-    public static final double[] AIM_TX_DEG = {
-            Double.NaN, Double.NaN, Double.NaN, -26.4,   // 30-33 red B
+    public static final double[] AIM_TX_A_DEG = {
+            -0.7, -4.5, -8.4, -11.6,                    // 30-33 red B (lowered)
             13.2, 9.5, 5.8, 2.1,                        // 34-37 red A
-            -26.4, Double.NaN, Double.NaN, Double.NaN,   // 38-41 blue B
+            -11.7, -8.3, -4.6, -0.6,                    // 38-41 blue B (lowered)
             1.9, 5.6, 9.4, 13.6};                       // 42-45 blue A
+    /** The same for CELL B raised, at FicThreeTipAuto.SHOOT_FIRST (19.1, 32.7, 210) [twin, as AIM_TX_A_DEG]. */
+    public static final double[] AIM_TX_B_DEG = {
+            Double.NaN, Double.NaN, Double.NaN, -26.4,   // 30-33 red B
+            -12.0, -9.8, -7.8, -6.2,                    // 34-37 red A (lowered)
+            -26.4, Double.NaN, Double.NaN, Double.NaN,   // 38-41 blue B
+            -5.9, -7.7, -9.8, -12.2};                   // 42-45 blue A (lowered)
     /** A CELL is raised when its tags in view have a mean ty under this [twin at ~1 m: raised -17..-21, lowered -7..6]. */
     public static double RAISED_TY_DEG = -12.0;
     public static double TX_TOL_DEG = 1.0, TURN_KP = 0.02, TURN_MIN = 0.06, TURN_MAX = 0.35;
@@ -66,12 +73,16 @@ public class FicAutoShoot {
 
     public State state() { return state; }
 
-    /** Aim error (deg) in the last ALIGN update, NaN without a calibrated tag of the target CELL in view. */
+    /** Aim error (deg) in the last ALIGN update, NaN without a calibrated tag in view. */
     public double lastErrDeg() { return lastErr; }
 
-    /** tx of a CELL tag with the robot aimed, NaN if not calibrated. */
-    public static double aimTxDeg(int id) {
-        return id >= 30 && id < 30 + AIM_TX_DEG.length ? AIM_TX_DEG[id - 30] : Double.NaN;
+    /** Target CELL of the last shot: "A", "B" or "-" if none was found. */
+    public String targetCell() { return target == null ? "-" : target == tagsA ? "A" : "B"; }
+
+    /** tx of a CELL tag with the robot aimed at CELL A (or B), NaN if not calibrated. */
+    public static double aimTxDeg(boolean cellA, int id) {
+        double[] t = cellA ? AIM_TX_A_DEG : AIM_TX_B_DEG;
+        return id >= 30 && id < 30 + t.length ? t[id - 30] : Double.NaN;
     }
 
     /** Call every loop with whether the button is held. A press from IDLE, DONE or CANCELLED starts a new shot. */
@@ -140,12 +151,14 @@ public class FicAutoShoot {
         to(State.SPINUP);
     }
 
-    /** Our CELL whose tags in view sit lowest in the image, if under RAISED_TY_DEG; null if none. */
+    /** The raised CELL: the one whose tags read raised, else the other of the one whose tags read lowered. */
     private int[] pickTarget() {
         double a = meanTy(tagsA), b = meanTy(tagsB);
-        int[] best = Double.isNaN(b) || (!Double.isNaN(a) && a <= b) ? tagsA : tagsB;
-        double ty = best == tagsA ? a : b;
-        return !Double.isNaN(ty) && ty < RAISED_TY_DEG ? best : null;
+        if (!Double.isNaN(a) && a < RAISED_TY_DEG && (Double.isNaN(b) || a <= b)) return tagsA;
+        if (!Double.isNaN(b) && b < RAISED_TY_DEG) return tagsB;
+        if (!Double.isNaN(a)) return tagsB;        // only A's tags, and they read lowered
+        if (!Double.isNaN(b)) return tagsA;
+        return null;
     }
 
     private double meanTy(int[] tags) {
@@ -159,14 +172,17 @@ public class FicAutoShoot {
         return n == 0 ? Double.NaN : sum / n;
     }
 
-    /** Mean of (tx - aimed tx) over the target's calibrated tags in view; NaN if none. */
-    private double aimError(int[] tags) {
+    /** Mean of (tx - aimed tx) over our 8 tags in view, aimed at the target; NaN if none is calibrated. */
+    private double aimError(int[] target) {
+        boolean cellA = target == tagsA;
         double sum = 0;
         int n = 0;
-        for (int id : tags) {
-            if (!robot.limelight.seesTag(id)) continue;
-            double err = robot.limelight.tagTxDeg(id) - aimTxDeg(id);
-            if (!Double.isNaN(err)) { sum += err; n++; }
+        for (int[] tags : new int[][]{tagsA, tagsB}) {
+            for (int id : tags) {
+                if (!robot.limelight.seesTag(id)) continue;
+                double err = robot.limelight.tagTxDeg(id) - aimTxDeg(cellA, id);
+                if (!Double.isNaN(err)) { sum += err; n++; }
+            }
         }
         return n == 0 ? Double.NaN : sum / n;
     }
