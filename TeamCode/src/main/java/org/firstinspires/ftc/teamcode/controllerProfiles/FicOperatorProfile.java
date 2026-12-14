@@ -14,9 +14,16 @@ public class FicOperatorProfile {
     private final Command resetYawCommand;
     private final Command manualShooterCommand;
 
-    // Temporary fallback validated in the preload AUTO simulation.
-    private static final double MANUAL_SHOOT_RPM = 2090.0;
-    private boolean previousA = false;
+    // Provisional twin presets; calibrate against the physical shooter.
+    public static double NEAR_RPM = 2090.0;
+    public static double MID_RPM = 2135.0;
+    public static double FAR_RPM = 2287.0;
+
+    private double requestedRPM = 0.0;
+
+    public double getRequestedRPM() {
+        return requestedRPM;
+    }
 
     private boolean previousOptions = false;
 
@@ -27,7 +34,7 @@ public class FicOperatorProfile {
         this.gamepad = gamepad;
 
         manualShooterCommand = ShooterCommands.runAtRPM(
-                robot.shooter, MANUAL_SHOOT_RPM);
+                robot.shooter, this::getRequestedRPM);
 
         resetYawCommand = instant(robot.drivetrain::resetYaw);
     }
@@ -42,15 +49,18 @@ public class FicOperatorProfile {
 
     public void update(boolean automatic) {
 
-        boolean currentA = gamepad.a && !automatic && !gamepad.b;
+        requestedRPM = automatic || gamepad.b ? 0.0
+                : gamepad.y ? FAR_RPM
+                : gamepad.x ? MID_RPM
+                : gamepad.a ? NEAR_RPM : 0.0;
 
-        if (currentA && !previousA) {
-            manualShooterCommand.schedule();
-        } else if (!currentA && previousA) {
+        if (requestedRPM > 0.0) {
+            if (!manualShooterCommand.isScheduled()) {
+                manualShooterCommand.schedule();
+            }
+        } else if (manualShooterCommand.isScheduled()) {
             manualShooterCommand.cancel();
         }
-
-        previousA = currentA;
         boolean currentOptions = gamepad.options;
 
         if (currentOptions && !previousOptions && !automatic) {
