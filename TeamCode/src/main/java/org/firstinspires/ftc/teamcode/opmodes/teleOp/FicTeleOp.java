@@ -91,6 +91,11 @@ public class FicTeleOp extends LinearOpMode {
                 Scheduler.execute();
 
                 if (automatic) {
+                    // The operator's CELL choice and fudge scale (Tupu's FicOperatorProfile) go to AutoShoot.
+                    FicOperatorProfile.CellOverride c = operator.getCellOverride();
+                    autoShoot.setCellOverride(c == FicOperatorProfile.CellOverride.A ? FicAutoShoot.Cell.A
+                            : c == FicOperatorProfile.CellOverride.B ? FicAutoShoot.Cell.B : FicAutoShoot.Cell.AUTO);
+                    autoShoot.setFudgeScale(operator.getFudgeScale());
                     autoShoot.update(true);
                 } else if (cancel) {
                     robot.shooter.stop();
@@ -104,6 +109,8 @@ public class FicTeleOp extends LinearOpMode {
                 telemetry.addData("auto_cell", autoShoot.targetCell());
                 telemetry.addData("auto_error", autoShoot.lastErrDeg());
                 telemetry.addData("auto_blocked", autoBlocked);
+                telemetry.addData("auto_rpm", autoShoot.lastRpm());
+                telemetry.addData("auto_dist", autoShoot.lastDistanceM());
 
                 telemetry.addData("cell_override",
                         operator.getCellOverride());

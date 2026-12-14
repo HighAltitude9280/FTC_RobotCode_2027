@@ -10,11 +10,18 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * cancels at any point: drive stopped, gate closed, intake off (the flywheel keeps its target, so a second press is
  * ready sooner).
  *
+ * Naming (14-dic): A is the CELL AutoShoot targets from the AUTO's SHOOT_SECOND and B the one from SHOOT_FIRST.
+ * {@link #RED_TAGS_A} are the tags whose reading picks A, which are the tags under the OTHER CELL (manual 9.9: red
+ * 34-37 on the audience side, 30-33 opposite; the twin and the AUTO's FIRST/SECOND tags agree). Seen from the robot,
+ * the lowered CELL's tags sit low in the image (ty -17..-21 at ~1 m) and the raised CELL's sit near the centre (-4..6),
+ * so "A's tags read low" means "the other CELL is down, A is up". The pairing is consistent, so the choice is right;
+ * only the names were misleading. The raised CELL's own tags give the distance ({@link #distanceTags}).
+ *
  * Steps, one {@link #update(boolean)} per loop:
- *  - ALIGN: of our alliance's 8 CELL tags (4 under each CELL), the raised CELL's tags sit low in the image (mean ty
- *    under {@link #RAISED_TY_DEG}) and the lowered CELL's sit high; both CELLs can show tags, so counting them picks
- *    the wrong one. The target is the CELL whose tags read raised or, if only the lowered CELL's tags are in view, the
- *    other one (the HIVE is a seesaw). The aim error is the mean, over all 8 tags in view, of tx minus that tag's tx
+ *  - ALIGN: of our alliance's 8 CELL tags (4 under each CELL), the tags that pick a CELL read low (mean ty under
+ *    {@link #RAISED_TY_DEG}: they sit under the lowered CELL, see Naming); both CELLs can show tags, so counting them
+ *    picks the wrong one. The target is the CELL those tags pick or, if only the other set is in view and reads high,
+ *    the other one (the HIVE is a seesaw). The operator can force A or B ({@link #setCellOverride}). The aim error is the mean, over all 8 tags in view, of tx minus that tag's tx
  *    with the robot aimed at the target ({@link #aimTxDeg(boolean, int)}), so it does not jump when a tag enters or
  *    leaves the image, and the lowered CELL's tags still aim when the raised CELL's are out of the image. The robot
  *    turns in place until the error is within {@link #TX_TOL_DEG} for {@link #ALIGNED_S}. It never fires blind:
@@ -23,8 +30,11 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *    away it fed with no target, and after the old 1 s limit it fed with more than 1 deg of error).
  *  - SPINUP: the flywheel (set at the start) holds {@link #RPM} within its tolerance for {@link #SETTLE_S}; it does
  *    not feed before that, however long it takes.
- *  Not gated yet: the distance. RPM is one value for ~1.0-1.1 m; from elsewhere the burst misses (AutoShootAndMove
- *  or an RPM-by-distance table, Kanban 2.5, is what fixes that).
+ *  Distance (Kanban 2.5, 14-dic), only with {@link #USE_RPM_TABLE} on: the mean ty of the raised CELL's tags gives
+ *  the distance ({@link #TY_TABLE_DEG}), the distance gives the RPM ({@link #RPM_TABLE}); outside
+ *  {@link #TABLE_MIN_M}..{@link #TABLE_MAX_M} it does not fire (waits in ALIGN). Off (default) it keeps {@link #RPM}.
+ *  Off until the robot's eta is measured (4.2): the table comes from the twin with eta 0.50 [supuesto]. The
+ *  operator's fudge scale multiplies the RPM in both cases ({@link #setFudgeScale}).
  *  - FEED: gate open and intake in for {@link #FEED_S}; then gate closed, intake off: DONE.
  *
  * Numbers marked [twin] come from the team's simulator (a sim study of 4-ball bursts: 2030 rpm from
@@ -37,6 +47,20 @@ public class FicAutoShoot {
     public static final int[] BLUE_TAGS_A = {42, 43, 44, 45}, BLUE_TAGS_B = {38, 39, 40, 41};
     /** Burst RPM [twin: one RPM for both CELLs from ~1.0-1.1 m, the AUTO's]. */
     public static double RPM = 2030.0;
+    /** RPM by distance (Kanban 2.5) instead of {@link #RPM}. Off until eta is measured on the robot (Joaquin, 14-dic). */
+    public static boolean USE_RPM_TABLE = false;
+    /** Distance (m, shooter to the raised CELL) -> RPM that scores [twin: the shot-table sweep, real
+     *  flywheel RPM (HOLD_RPM), physics on, eta 0.50 supuesto, bearing 225; middle of each window]. */
+    public static final double[] TABLE_D_M = {0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3};
+    public static final double[] RPM_TABLE = {2036, 2065, 2094, 2039, 2135, 2210, 2287};
+    public static double TABLE_MIN_M = 0.7, TABLE_MAX_M = 1.3;
+    /** Mean ty (deg) of the raised CELL's tags in view at each distance of {@link #TY_TABLE_D_M} [twin:
+     *  the ty-by-distance sweep, the headings that face the CELL and both tag layouts;
+     *  spread <= 1.7 deg per row]. To measure on the robot at the AUTO's shot poses (4.5). */
+    public static final double[] TY_TABLE_D_M = {0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3};
+    public static final double[] TY_TABLE_DEG = {8.95, 5.95, 3.23, 0.77, -1.44, -3.49, -5.41, -7.1};
+    public enum Cell { AUTO, A, B }
+    public static final double FUDGE_MIN = 0.80, FUDGE_MAX = 1.30;
     /**
      * tx of each CELL tag (ids 30-45) with the robot at the AUTO's shot pose for CELL A raised, NaN where the tag is
      * not in view there [twin, read with FicAutoShootTest at FicThreeTipAuto.SHOOT_SECOND (30, 113.9, 135), RED Pedro,
@@ -71,6 +95,10 @@ public class FicAutoShoot {
     private double stepStart, alignedSince = -1, settledSince = -1;
     private int[] target;
     private double lastErr = Double.NaN;
+    private boolean useTable = USE_RPM_TABLE;
+    private Cell cellOverride = Cell.AUTO;
+    private double fudge = 1.0, lastDist = Double.NaN, lastRpm = Double.NaN;
+    private boolean distOk = false;
 
     public FicAutoShoot(FicBotContainer robot, boolean blue) {
         this.robot = robot;
@@ -79,6 +107,49 @@ public class FicAutoShoot {
     }
 
     public State state() { return state; }
+
+    /** RPM by distance on or off for this AutoShoot (starts as {@link #USE_RPM_TABLE}). */
+    public void setUseRpmTable(boolean on) { useTable = on; }
+
+    public boolean usesRpmTable() { return useTable; }
+
+    /** The operator's CELL choice: AUTO picks it from the tags, A or B forces it. Takes effect on the next press. */
+    public void setCellOverride(Cell c) { cellOverride = c == null ? Cell.AUTO : c; }
+
+    /** The operator's fudge scale on the RPM, clamped to {@link #FUDGE_MIN}..{@link #FUDGE_MAX}. */
+    public void setFudgeScale(double s) { fudge = Math.max(FUDGE_MIN, Math.min(FUDGE_MAX, s)); }
+
+    /** Distance (m) read in the last ALIGN update with the table on, NaN if none. */
+    public double lastDistanceM() { return lastDist; }
+
+    /** The RPM AutoShoot asked for in the last update (fudge included). */
+    public double lastRpm() { return lastRpm; }
+
+    /** Linear interpolation of ys over xs (xs ascending), clamped at the ends. */
+    static double interp(double[] xs, double[] ys, double x) {
+        if (x <= xs[0]) return ys[0];
+        for (int i = 1; i < xs.length; i++)
+            if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+        return ys[ys.length - 1];
+    }
+
+    /** Distance (m) for a mean ty of the raised CELL's tags: {@link #TY_TABLE_DEG} falls with distance. */
+    static double distanceForTy(double ty) {
+        int n = TY_TABLE_DEG.length;
+        double[] tyAsc = new double[n], dAsc = new double[n];
+        for (int i = 0; i < n; i++) { tyAsc[i] = TY_TABLE_DEG[n - 1 - i]; dAsc[i] = TY_TABLE_D_M[n - 1 - i]; }
+        if (ty > tyAsc[n - 1] || ty < tyAsc[0]) return Double.NaN;      // outside what the table knows
+        return interp(tyAsc, dAsc, ty);
+    }
+
+    /** RPM for a distance, NaN outside {@link #TABLE_MIN_M}..{@link #TABLE_MAX_M}. */
+    public static double rpmForDistance(double d) {
+        if (Double.isNaN(d) || d < TABLE_MIN_M || d > TABLE_MAX_M) return Double.NaN;
+        return interp(TABLE_D_M, RPM_TABLE, d);
+    }
+
+    /** The tags under the raised CELL when aiming at `target` (see Naming: they are the other set). */
+    private int[] distanceTags(int[] target) { return target == tagsA ? tagsB : tagsA; }
 
     /** Aim error (deg) in the last ALIGN update, NaN without a calibrated tag in view. */
     public double lastErrDeg() { return lastErr; }
@@ -101,8 +172,11 @@ public class FicAutoShoot {
         }
         switch (state) {
             case IDLE:
-                robot.shooter.setTargetRPM(RPM);
+                lastRpm = RPM * fudge;
+                robot.shooter.setTargetRPM(lastRpm);
                 target = null;
+                lastDist = Double.NaN;
+                distOk = false;
                 to(State.ALIGN);
                 // fall through: align in the same loop
             case ALIGN:
@@ -132,17 +206,27 @@ public class FicAutoShoot {
     }
 
     private void align() {
-        if (target == null) target = pickTarget();
+        if (target == null) target = cellOverride == Cell.A ? tagsA : cellOverride == Cell.B ? tagsB : pickTarget();
         lastErr = target == null ? Double.NaN : aimError(target);
         if (Double.isNaN(lastErr)) {                      // no target or no calibrated tag in view: never fire blind
             robot.drivetrain.stop();
             alignedSince = -1;
             return;
         }
+        if (useTable) {                                   // RPM by distance; out of the table's range it does not fire
+            double ty = meanTy(distanceTags(target));
+            if (!Double.isNaN(ty)) lastDist = distanceForTy(ty);
+            double rpm = rpmForDistance(lastDist);
+            distOk = !Double.isNaN(rpm);                  // it keeps turning; it only does not go on to fire
+            if (distOk) {
+                lastRpm = rpm * fudge;
+                robot.shooter.setTargetRPM(lastRpm);
+            }
+        }
         if (Math.abs(lastErr) <= TX_TOL_DEG) {
             robot.drivetrain.stop();
             if (alignedSince < 0) alignedSince = clock.seconds();
-            if (clock.seconds() - alignedSince >= ALIGNED_S) { toSpinup(); return; }
+            if (clock.seconds() - alignedSince >= ALIGNED_S && (!useTable || distOk)) { toSpinup(); return; }
         } else {
             alignedSince = -1;
             double turn = TURN_SIGN * TURN_KP * lastErr;
