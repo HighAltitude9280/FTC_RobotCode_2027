@@ -132,6 +132,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double SETTLE_IN_PER_S = 10.0, SETTLE_MAX_S = 0.35;
     static final double WALL_GAP_IN = 5.0;
     static final double FLOWER_PULL_S = 3.2;    // reach the base, then 4 POLLEN at ~0.5 s each (2.6 s gave 3 in the twin)
+    /** The press aims this far past the FLOWER pose, so the body always ends on the FLOWER and the intake reaches the
+     *  bottom POLLEN (~2.6 cm of reach to spare, twin): with the odometry error of A2 (H3) the robot believed it was at
+     *  the pose 2.1 in short of the base and pulled none (twin, 14-dic: blue, 8 of 100 runs). Clean, the body already
+     *  stops ~2 in before the pose on the FLOWER, so this only adds push. */
+    static final double FLOWER_PRESS_PAST_IN = 3.0;
     /** No volley opens after this: nothing would leave before the robot is disabled. Balls that land after the TIP count
      *  is out of reach still stay in the CELL for TELEOP. */
     static final double LAST_RELEASE_S = 29.6;
@@ -725,7 +730,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         travel(pose(pre), 1.5 * travelS(red(follower.pose()), pre) + 1.0);
         robot.intake.intakeIn();
         carried = BALLS_PER_VOLLEY;
-        Pose press = pose(at);
+        Pose press = pose(new double[]{at[0] + FLOWER_PRESS_PAST_IN * Math.cos(h), at[1] + FLOWER_PRESS_PAST_IN * Math.sin(h), at[2]});
         follower.follow(Paths.line(follower.pose(), press).constant(press));
         ElapsedTime w = new ElapsedTime();
         while (opModeIsActive() && w.seconds() < FLOWER_PULL_S) loop("pull");
