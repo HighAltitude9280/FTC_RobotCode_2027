@@ -222,7 +222,6 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     private int suspect = -1, suspectIn = 0, suspectNeed = 0;
     private int watchCell = -1;
     private double watchUpT = -10.0;
-    private double watchOpenT = -1.0;
     protected int fallbacks = 0;
     /** Balls believed in the robot: 4 after a pickup (no ball sensors), less what the volleys fired. */
     protected int carried = BALLS_PER_VOLLEY;
@@ -342,8 +341,6 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void loop(String what) {
         robot.periodic();
         follower.update();
-        if (watchCell >= 0 && watchOpenT < 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isConnected())
-            watchOpenT = t();                                   // from here a CELL that rose shows its tags
         if (watchCell >= 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isNewFrame()
                 && robot.limelight.hasFreshResult()) {
             int n = 0;
@@ -636,7 +633,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  the last volley that shows >= UP_TAGS of that CELL's tags is timed (FLOWER far press pose: 4 of the second CELL's
      *  tags when it is up, none when it is down; sim). */
     protected void watch(boolean c) {
-        watchCell = c ? 0 : 1; watchUpT = -10.0; watchOpenT = -1.0;
+        watchCell = c ? 0 : 1; watchUpT = -10.0;
     }
 
     /** Spare after a watched pickup: if the CELL `c` it believed it had tipped was still seen up at the end of the
@@ -653,30 +650,6 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         firstUp = c;
         need[ci] = suspectNeed; inCell[ci] = need[ci] - 1;
         inCell[1 - ci] = 0; need[1 - ci] = TIP_NEED;
-        suspect = -1;
-    }
-
-    /** Seconds a watched pickup must look (camera connected, from TIP_SETTLE_S after the volley) before "never seen
-     *  up" means anything: longer than a blind burst (see LOOK_DOWN_S). */
-    static final double RISE_MIN_S = 1.0;
-
-    /** Spare after a watched pickup, the other way round from spareIfStillUp(): the CELL `c` the last counted TIP should
-     *  have raised was never seen up (>= UP_TAGS of its tags) while the camera watched for RISE_MIN_S or more (from
-     *  TIP_SETTLE_S after the volley), so that TIP did not happen: the belief goes back to "the other CELL is up, one
-     *  short" and the next shoot() takes the load there. Its own look still checks it: a blinded camera that missed
-     *  the rise ends in the normal fallback, a few seconds later. From R1's side FLOWER the camera sees the 4 tags of
-     *  the first CELL when it is up and none when the second one still is (twin, 14-dic, mirada probe). */
-    protected void spareIfNotRisen(boolean c) {
-        int ci = c ? 0 : 1, o = 1 - ci;
-        boolean seen = watchCell == ci && watchUpT > -9.0;
-        boolean watched = watchCell == ci && watchOpenT >= 0 && t() - watchOpenT >= RISE_MIN_S;
-        watchCell = -1;
-        if (seen || !watched || firstUp != c || carried == 0 || suspect != o) return;
-        fallbacks++;
-        event = "spare: " + (c ? "FIRST" : "SECOND") + " not risen";
-        firstUp = !c;
-        need[o] = suspectNeed; inCell[o] = need[o] - 1;
-        inCell[ci] = 0; need[ci] = TIP_NEED;
         suspect = -1;
     }
 
