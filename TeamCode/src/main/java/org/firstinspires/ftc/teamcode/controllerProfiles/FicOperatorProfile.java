@@ -21,6 +21,46 @@ public class FicOperatorProfile {
 
     private double requestedRPM = 0.0;
 
+    public enum CellOverride { AUTO, A, B }
+
+    private CellOverride cellOverride = CellOverride.AUTO;
+    private double fudgeScale = 1.0;
+    private boolean previousUp = false;
+    private boolean previousDown = false;
+
+    public CellOverride getCellOverride() {
+        return cellOverride;
+    }
+
+    public double getFudgeScale() {
+        return fudgeScale;
+    }
+
+    private void updateShotSettings() {
+        if (gamepad.dpad_left && gamepad.dpad_right) {
+            cellOverride = CellOverride.AUTO;
+        } else if (gamepad.dpad_left) {
+            cellOverride = CellOverride.A;
+        } else if (gamepad.dpad_right) {
+            cellOverride = CellOverride.B;
+        }
+
+        boolean up = gamepad.dpad_up;
+        boolean down = gamepad.dpad_down;
+
+        if (up && down) {
+            fudgeScale = 1.0;
+        } else if (up && !previousUp) {
+            fudgeScale = Math.min(1.30, fudgeScale + 0.01);
+        } else if (down && !previousDown) {
+            fudgeScale = Math.max(0.80, fudgeScale - 0.01);
+        }
+
+        previousUp = up;
+        previousDown = down;
+    }
+
+
     public double getRequestedRPM() {
         return requestedRPM;
     }
@@ -48,6 +88,7 @@ public class FicOperatorProfile {
     }
 
     public void update(boolean automatic) {
+        updateShotSettings();
 
         requestedRPM = automatic || gamepad.b ? 0.0
                 : gamepad.y ? FAR_RPM

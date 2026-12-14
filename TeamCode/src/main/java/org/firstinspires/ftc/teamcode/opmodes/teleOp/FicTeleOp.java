@@ -103,6 +103,13 @@ public class FicTeleOp extends LinearOpMode {
                 telemetry.addData("auto_error", autoShoot.lastErrDeg());
                 telemetry.addData("auto_blocked", autoBlocked);
 
+                telemetry.addData("cell_override",
+                        operator.getCellOverride());
+
+                telemetry.addData("fudge_scale",
+                        operator.getFudgeScale());
+
+
                 telemetry.addData("shooter_rpm",
                         robot.shooter.getCurrentRPM());
 
