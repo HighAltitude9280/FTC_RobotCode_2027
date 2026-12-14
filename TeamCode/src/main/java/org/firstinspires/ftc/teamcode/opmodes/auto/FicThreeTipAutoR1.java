@@ -31,9 +31,21 @@ public abstract class FicThreeTipAutoR1 extends FicThreeTipAuto {
 
         if (!worthPull(FLOWER_SIDE, BALLS_PER_VOLLEY * 2)) return;
         step = "side flower";
+        if (shortTipCheck) watchRise(true);
         pull(FLOWER_SIDE);
+        // TIP 2 seen short at the end of the pull: the load completes it now, and PLAYOFFS takes the GARDEN to the
+        // first CELL, which that TIP raises (2 TIPs and 4 POLLEN waiting for TELEOP).
+        boolean shortTip2 = shortTipSeen();
         step = "shoot 3a";
         shoot(3.0);
+        if (shortTip2) {
+            if (!worthGardenForTeleop()) return;
+            step = "garden";
+            garden();
+            step = "shoot 3b";
+            shoot(2.0);
+            return;
+        }
 
         if (!worthGarden(BALLS_PER_VOLLEY)) return;
         step = "garden";

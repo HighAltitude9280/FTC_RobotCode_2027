@@ -164,6 +164,15 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  median 0.5 and p90 0.9 deg, the tags' own noise), TIP 2 came 0.7 s later and GARDENs were skipped. */
     static final double TAG_TOL_DEG = 2.0, TAG_MAX_DEG = 8.0, TAG_SETTLE_S = 0.12, TAG_SIGN = -1.0;
     static final int TAG_MAX_TURNS = 3;
+    /** Short TIP seen early (14-dic): at the end of the side FLOWER pull a raised first CELL shows its tags above the image
+     *  centre (twin, 400 R1 runs, both alliances: ty +5.7..+7.2 deg over the last 2 s of the pull when it is up; no tag,
+     *  or below 0, when it is down). None above SHORT_TY_DEG over the last SHORT_WINDOW_S of the pull, with the camera
+     *  connected, = the TIP we counted into the second CELL did not happen: the load goes there at once, without the look
+     *  and the detour from the first CELL's aim pose, and in PLAYOFFS the GARDEN then goes to the CELL that rises. Earlier
+     *  in the pull the lowered CELL shows tags up to +8.3 deg on the way in, so only the end of the pull counts. Off by
+     *  default; dpad right in init turns it on [twin; the real ty and the mount's pitch are not measured]. */
+    public static boolean SHORT_TIP_CHECK = false;
+    static final double SHORT_TY_DEG = 0.0, SHORT_WINDOW_S = 2.0;
 
     /** Tags under each CELL (manual 9.9: tag36h11, IDs 30-45), seen in the twin from our shot poses [supuesto: which ID
      *  is under which CELL on the real field follows the simulator's field model; check on the field]. */
@@ -213,6 +222,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected Partner partner = Partner.NONE;
     protected Mode mode = Mode.QUALIS;
     protected boolean aimByTags = AIM_BY_TAGS;
+    protected boolean shortTipCheck = SHORT_TIP_CHECK;
+    /** Rise watch (SHORT_TIP_CHECK): the CELL watched (0 = first), from when frames count, the last frame it showed risen. */
+    private int riseCell = -1;
+    private double riseFromT = 1e9, riseUpT = -10.0;
     /** Aim by tags, for the logs: each frame used, "t:error>held heading" (RED degrees). */
     private final StringBuilder tagLog = new StringBuilder();
     protected Layout layout = Layout.ROW;
@@ -260,6 +273,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (gamepad1.left_bumper) layout = Layout.COLUMN_FRONT;
         if (gamepad1.right_bumper) layout = Layout.COLUMN_PASS;
         if (gamepad1.b) aimByTags = true;
+        if (gamepad1.dpad_right) shortTipCheck = true;
     }
 
     /** The partner's layout that applies: columns only with a TOP partner. */
@@ -277,7 +291,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             while (!isStarted() && !isStopRequested()) {
                 readSelection();
                 telemetry.addData("init", "3 TIPs %s: dpad up/down/left = partner TOP/BOTTOM/NO-SHOW, X/Y = QUALIS/PLAYOFFS, "
-                        + "A/LB/RB = TOP pre-loads ROW/COLUMN nose in/COLUMN pass", routeName());
+                        + "A/LB/RB = TOP pre-loads ROW/COLUMN nose in/COLUMN pass, dpad right = short-TIP check", routeName());
                 telemetry.addData("partner", partner.name());
                 telemetry.addData("layout", layout().name());
                 telemetry.addData("mode", mode.name());
@@ -350,6 +364,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             for (int id : tagsOf(watchCell == 0)) if (robot.limelight.seesTag(id)) n++;
             if (n >= UP_TAGS) watchUpT = t();
         }
+        if (riseCell >= 0 && t() >= riseFromT && robot.limelight.isNewFrame() && robot.limelight.hasFreshResult())
+            for (int id : tagsOf(riseCell == 0)) if (robot.limelight.tagTyDeg(id) > SHORT_TY_DEG) riseUpT = t();
         double[] r = red(follower.pose());
         telemetry.addData("step", step);
         telemetry.addData("t", "%.2f", t());
@@ -664,6 +680,30 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         suspect = -1;
     }
 
+    /** SHORT_TIP_CHECK: watch over the end of the next pull() whether the CELL `c` (true = first) has risen. */
+    protected void watchRise(boolean c) {
+        riseCell = c ? 0 : 1; riseFromT = 1e9; riseUpT = -10.0;
+    }
+
+    /** After a watched pull: true when the CELL watched did not show it had risen, so the TIP we counted into the other
+     *  one (still a suspect: no look has seen it) did not happen. The belief goes back to "that CELL is up, one short",
+     *  so the next shoot() takes the load there (its own look still checks it: a wrong call ends in the normal
+     *  fallback). Camera disconnected, nothing counted, or that TIP already seen: false, the route goes on. */
+    protected boolean shortTipSeen() {
+        int w = riseCell;
+        riseCell = -1;
+        if (!shortTipCheck || w < 0 || suspect != 1 - w || carried == 0 || riseFromT > t()
+                || !robot.limelight.isConnected() || riseUpT >= riseFromT) return false;
+        int s = suspect;
+        fallbacks++;
+        event = "short: " + (s == 0 ? "FIRST" : "SECOND") + " did not TIP -> " + (s == 0 ? "FIRST" : "SECOND");
+        firstUp = s == 0;
+        need[s] = suspectNeed; inCell[s] = need[s] - 1;
+        inCell[1 - s] = 0; need[1 - s] = TIP_NEED;
+        suspect = -1;
+        return true;
+    }
+
     /** Counted as a TIP of CELL c: the other one rises, empty. Kept as a suspect until the camera sees it. */
     private void countTip(int c) {
         firstUp = c == 1; confirmed = false;
@@ -686,10 +726,20 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  a TIP is reachable with the `ballsComing` POLLEN of this and the later pickups. The pickup starts at `start`,
      *  works `workS` and ends at `end`; the volley is at the CELL believed up. */
     protected boolean worth(double[] start, double workS, double[] end, int ballsComing) {
+        return inTime(start, workS, end) && tipReachable(ballsComing);
+    }
+
+    /** The time half of worth(): the pickup's volley still opens before LAST_RELEASE_S (QUALIS: with PARK after it). */
+    protected boolean inTime(double[] start, double workS, double[] end) {
         double[] aim = aimFor(firstUp);
         double toVolley = travelS(red(follower.pose()), start) + workS + travelS(end, aim);
-        return t() + toVolley + SETTLE_S + LOOK_S <= LAST_RELEASE_S && fits(toVolley + VOLLEY_S, aim)
-                && tipReachable(ballsComing);
+        return t() + toVolley + SETTLE_S + LOOK_S <= LAST_RELEASE_S && fits(toVolley + VOLLEY_S, aim);
+    }
+
+    /** PLAYOFFS, after a short TIP was seen early and completed: the GARDEN for the CELL that rose, with no TIP in reach
+     *  (its 4 POLLEN stay there for TELEOP), when its volley still opens in time. */
+    protected boolean worthGardenForTeleop() {
+        return mode == Mode.PLAYOFFS && inTime(GARDEN_PRE, CREEP_S + DWELL_S, new double[]{GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0});
     }
 
     /** worth() for a FLOWER pull (pull()). */
@@ -801,6 +851,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double h = Math.toRadians(at[2]);
         double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
         travel(pose(pre), 1.5 * travelS(red(follower.pose()), pre) + 1.0);
+        if (riseCell >= 0) riseFromT = t() + FLOWER_PULL_S - SHORT_WINDOW_S;
         robot.intake.intakeIn();
         carried = BALLS_PER_VOLLEY;
         Pose press = pose(new double[]{at[0] + FLOWER_PRESS_PAST_IN * Math.cos(h), at[1] + FLOWER_PRESS_PAST_IN * Math.sin(h), at[2]});
