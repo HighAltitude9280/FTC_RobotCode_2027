@@ -420,8 +420,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     }
 
     /** The CELL `first` (believed up, aimed from `aim`) is down, so the other one is up: shoot it what it still lacks and
-     *  unload the rest to the CELL its TIP raises. */
+     *  unload the rest to the CELL its TIP raises. It looks at the other CELL first: if that one reads down too, the
+     *  camera is what failed, so it goes back to the CELL it came for (see below). */
     private boolean recover(boolean first, double[] aim, boolean mayUnload) {
+        int[] needWas = need.clone(), inWas = inCell.clone();
+        boolean confirmedWas = confirmed;
+        int suspectWas = suspect, suspectInWas = suspectIn, suspectNeedWas = suspectNeed;
         firstUp = !first;
         confirmed = true;
         int o = first ? 1 : 0;
@@ -437,7 +441,20 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         // The first CELL (3 NECTAR) that did not tip lacks 1-2 POLLEN: send 2, keep the rest for the CELL its TIP raises.
         // An empty CELL's shortfall is unknown: send everything.
         int n = recount && need[o] == FIRST_START_NEED ? 2 : carried;
-        int fired = volley(other, !first, false, Math.min(n, carried));
+        int fired = volley(other, !first, true, Math.min(n, carried));
+        if (fired < 0) {
+            // Both CELLs read down, and one is always up. From the aim poses a CELL that is down shows no tag at all
+            // (twin), so "down" rests only on the absence of tags: a blinded camera (glare, a robot in the way, a dropped
+            // stream) reads the same. Trust the count and fire where it came from, without looking (twin, 14-dic: a 3 s
+            // blackout on the 3rd volley's look sent its 4 POLLEN into the lowered CELL in 4 of 4 runs).
+            event = "blind: both down -> back to " + (first ? "FIRST" : "SECOND");
+            need = needWas; inCell = inWas; confirmed = confirmedWas;
+            suspect = suspectWas; suspectIn = suspectInWas; suspectNeed = suspectNeedWas;
+            firstUp = first;
+            if (t() > LAST_RELEASE_S || !fits(travelS(other, aim) + VOLLEY_S, aim)) return false;
+            travel(pose(aim), 1.5 * travelS(red(follower.pose()), aim) + 1.0);
+            return volley(aim, first, false, carried) > 0;
+        }
         if (fired > 0 && carried > 0 && mayUnload) {
             if (recount && inCell[o] < need[o]) inCell[o] = need[o];       // what it still lacked went in: count its TIP
             if (inCell[o] >= need[o]) countTip(o);
