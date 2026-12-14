@@ -513,6 +513,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         }
         robot.gate.close();
         robot.intake.stop();
+        // A partial volley closes the gate before its last ball has left the shooter (twin: ball k leaves ~GATE_PASS_S +
+        // (k - 1) BALL_EVERY_S after the open): hold the aim until it has, or the robot drives off under it (twin, 14-dic:
+        // the 3rd of 3 missed in 3 of 3 runs).
+        double lastOut = GATE_PASS_S + BALL_EVERY_S * balls + 0.1;
+        while (opModeIsActive() && balls < BALLS_PER_VOLLEY && f.seconds() < lastOut) loop("feed");
         lastVolleyEnd = t();
         int fired = target_rpm - minRpm > FIRE_DIP_RPM ? Math.min(balls, carried) : 0;
         // A jammed or empty intake: believe the dips, not the count loaded. The last ball's dip can come after the feed
