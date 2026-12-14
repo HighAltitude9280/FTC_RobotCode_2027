@@ -14,9 +14,8 @@ public class FicDriverProfile {
     private final Gamepad gamepad;
     private final FicBotContainer robot;
     private final Command driveCommand;
-    private final Command gateOverrideCommand;
+    private double manualGateRPM = 0.0;
 
-    private boolean previousRB = false;
     private final Command intakeInCommand;
     private final Command intakeOutCommand;
 
@@ -33,10 +32,6 @@ public class FicDriverProfile {
     ) {
         this.gamepad = gamepad;
         this.robot = robot;
-
-        gateOverrideCommand = Command.build()
-                .setStart(robot.gate::open)
-                .setEnd(endCondition -> robot.gate.close());
 
         intakeInCommand = IntakeCommands.intakeIn(robot.intake);
         intakeOutCommand = IntakeCommands.intakeOut(robot.intake);
@@ -111,15 +106,6 @@ public class FicDriverProfile {
 
     public void update(boolean automatic) {
 
-        boolean currentRB = gamepad.right_bumper && !automatic;
-
-        if (currentRB && !previousRB) {
-            gateOverrideCommand.schedule();
-        } else if (!currentRB && previousRB) {
-            gateOverrideCommand.cancel();
-        }
-
-        previousRB = currentRB;
         boolean currentOptions = gamepad.options;
         boolean currentLB = gamepad.left_bumper;
 
@@ -161,11 +147,40 @@ public class FicDriverProfile {
         }
     }
 
+    public void updateManualGate(boolean automatic, boolean cancel,
+                                 boolean reverse) {
+        if (automatic) {
+            closeManualGate();
+            return;
+        }
+
+        double target = robot.shooter.getTargetRPM();
+
+        if (!gamepad.right_bumper || cancel || reverse || target <= 0.0) {
+            closeManualGate();
+            return;
+        }
+
+        if (manualGateRPM != target) {
+            closeManualGate();
+
+            if (robot.shooter.isAtTargetRPM()) {
+                robot.gate.open();
+                manualGateRPM = target;
+            }
+        }
+    }
+
+    private void closeManualGate() {
+        if (manualGateRPM > 0.0) {
+            robot.gate.close();
+            manualGateRPM = 0.0;
+        }
+    }
+
     public void stop() {
 
-        if (gateOverrideCommand.isScheduled()) {
-            gateOverrideCommand.cancel();
-        }
+        closeManualGate();
         updateIntakeStop();
         if (driveCommand.isScheduled()) {
             driveCommand.cancel();

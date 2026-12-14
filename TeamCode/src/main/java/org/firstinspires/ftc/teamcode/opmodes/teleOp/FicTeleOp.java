@@ -96,6 +96,8 @@ public class FicTeleOp extends LinearOpMode {
                     robot.shooter.stop();
                 }
 
+                driver.updateManualGate(automatic, cancel, reverse);
+
                 autoActive = automatic;
 
                 telemetry.addData("auto_shoot", autoShoot.state());
@@ -115,6 +117,8 @@ public class FicTeleOp extends LinearOpMode {
 
                 telemetry.addData("shooter_target",
                         robot.shooter.getTargetRPM());
+
+                telemetry.addData("gate_open", robot.gate.isOpen());
 
                 telemetry.addData("shooter_ready",
                         robot.shooter.isAtTargetRPM());
