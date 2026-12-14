@@ -108,8 +108,15 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  24 in for 90 deg still gave 2350. */
     static final double LANE_IN_PER_90_IN = 28.0;
 
-    /** One speed for every volley of the AUTO (burst study: best shared rpm for both shot poses, twin). */
+    /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND). Twin, 100 R1 PLAYOFFS runs per value: the
+     *  balls lost there were 97 at 2000 rpm, 44-55 at 2015-2075 (flat), 271 at 1970. */
     static final double RPM = 2030.0;
+    /** Flywheel speed for the volleys at the first CELL (SHOOT_FIRST, 0.95 m). The 4th ball of a burst leaves ~2.8 %
+     *  slower than the 1st and fell short at 2030 (29 % of the 4th balls into the empty first CELL after TIP 2). Twin,
+     *  100 R1 PLAYOFFS runs per value, balls lost at the first CELL: 58 at 2030, 42 at 2045, 28 at 2060, 23 at 2075,
+     *  39 at 2090, 59 at 2120; 3 TIPs 45 -> 60 of 100 at 2060 [twin; the launch spread is supuesto, recalibrate on the
+     *  robot]. */
+    static final double RPM_FIRST = 2060.0;
     static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.0;   // the 4th ball leaves ~0.87 s after the gate opens (twin)
     static final double CREEP_POWER = 0.30, CREEP_S = 1.8, HEADING_KP = 1.5;
     /** At the wall: stopped when it moves under STALL_IN in STALL_S (odometry can be 2-3 in off after the lane, so the
@@ -237,7 +244,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             }
             if (isStopRequested()) return;
             clock.reset();
-            robot.shooter.setTargetRPM(RPM);        // the flywheel stays at speed the whole AUTO
+            robot.shooter.setTargetRPM(RPM_FIRST);  // the flywheel stays at speed the whole AUTO (the first volley is at the first CELL)
             route();
             robot.shooter.stop();
             robot.intake.stop();
@@ -447,6 +454,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  few degrees off: at 1 m, 5 deg puts the ball ~9 cm aside, so the hold finishes the turn before the gate opens. */
     protected int volley(double[] aim, boolean first, boolean look, int balls) {
         if (t() > LAST_RELEASE_S) return 0;
+        robot.shooter.setTargetRPM(first ? RPM_FIRST : RPM);
         Pose target = pose(aim);
         follower.hold(target);
         ElapsedTime w = new ElapsedTime();
