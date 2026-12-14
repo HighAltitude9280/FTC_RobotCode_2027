@@ -159,8 +159,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     public static boolean AIM_BY_TAGS = false;
     /** Tag aim: tolerance, largest turn off the planned heading, time on the aim before a frame counts (the image lags
      *  the turn), and the sign of the turn for a positive tx error [twin: -1 converges; with +1 a 3.7 deg error grew to
-     *  9.3; the camera looks out of the back]. After TAG_MAX_TURNS corrections it fires on the odometry's aim. */
-    static final double TAG_TOL_DEG = 1.0, TAG_MAX_DEG = 8.0, TAG_SETTLE_S = 0.12, TAG_SIGN = -1.0;
+     *  9.3; the camera looks out of the back]. After TAG_MAX_TURNS corrections it fires on the odometry's aim.
+     *  Tolerance 2 deg: with 1 deg it also turned on exact odometry (twin, 100 runs: 2.9 corrections per run, tag error
+     *  median 0.5 and p90 0.9 deg, the tags' own noise), TIP 2 came 0.7 s later and GARDENs were skipped. */
+    static final double TAG_TOL_DEG = 2.0, TAG_MAX_DEG = 8.0, TAG_SETTLE_S = 0.12, TAG_SIGN = -1.0;
     static final int TAG_MAX_TURNS = 3;
 
     /** Tags under each CELL (manual 9.9: tag36h11, IDs 30-45), seen in the twin from our shot poses [supuesto: which ID
