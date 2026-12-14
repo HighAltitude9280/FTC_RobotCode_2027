@@ -24,6 +24,8 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *    stays in the middle of the LOADING ZONE, clear of a partner at either end.
  *  - mode: X = QUALIS (PARK always: a volley that would leave no time to park is skipped), Y = PLAYOFFS (every volley
  *    that can still TIP; PARK only with time left). Default QUALIS.
+ *  - a TOP partner's pre-loads: A = ROW along its face toward the zone (default), LB = a column on its inner face taken
+ *    nose in, RB = the same column taken in a pass alongside it (see COLUMN_*).
  *
  * Fallback ("shoot at the CELL that is up"): the AUTO keeps a belief of which CELL is up from what it fired (a volley
  * that dips the flywheel fired its balls; a CELL tips with TIP_NEED POLLEN) and checks it with the Limelight before
@@ -40,6 +42,9 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  */
 public abstract class FicThreeTipAuto extends LinearOpMode {
     public enum Partner { TOP, BOTTOM, NONE }
+    /** How a TOP partner lays its 4 pre-loads: ROW along its face toward the LOADING ZONE (default), or a column on its
+     *  inner face taken nose in (COLUMN_FRONT) or in a pass alongside it (COLUMN_PASS). BOTTOM and no-show: ROW. */
+    public enum Layout { ROW, COLUMN_FRONT, COLUMN_PASS }
     public enum Mode { QUALIS, PLAYOFFS }
 
     public static final double FIELD_CENTER_IN = 70.587;
@@ -68,6 +73,16 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double PARTNER_NEAR_PRE_Y = 114.0, PARTNER_NEAR_STOP_Y = 101.5;
     /** After the partner pick-up: back this far away from the partner before turning (a turn in place sweeps +-11.9 in). */
     static final double PARTNER_BACKOFF_IN = 5.0;
+    /** Partner beside the far end (TOP) with its pre-loads in a column on its inner face (toward the field centre): the
+     *  partner spans x 0..15.0 in and y 117.4..132.4 in, the column lies at x 16.5 in, y 120.4..129.3 in [twin layout;
+     *  where a real partner puts them is the drive team's call].
+     *  FRONT: nose in toward the side wall on the column's centre line, creep until it stalls on the partner.
+     *  PASS: alongside the partner's inner face, bottom to top, until it stalls on the far wall (y 141.2 in). The intake
+     *  catches +-7.3 in around the centre and the body is 8.4 in to each side, so the centre at PASS_X leaves the balls
+     *  ~0.1 in inside the catch with ~0.2 in to the partner [twin; the intake width is not measured]. */
+    static final double COLUMN_TOP_Y = 124.9;
+    static final double COLUMN_FRONT_PRE_X = 31.0, COLUMN_FRONT_STOP_X = 22.5;
+    static final double COLUMN_PASS_X = 23.6, COLUMN_PASS_PRE_Y = 108.0, COLUMN_PASS_STOP_Y = 134.0;
 
     /** GARDEN: 4 POLLEN against the audience wall, y 1.4 in, x 1.4..10.0 in. Nose in. */
     static final double[] GARDEN_PRE = {8.5, 14.0, 270.0};
@@ -152,6 +167,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected String step = "init";
     protected Partner partner = Partner.NONE;
     protected Mode mode = Mode.QUALIS;
+    protected Layout layout = Layout.ROW;
     protected int volleys = 0;
     /** Belief: which CELL is up (true = the first, the one SHOOT_FIRST faces) and the POLLEN in each since it rose. */
     protected boolean firstUp = true;
@@ -192,6 +208,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (gamepad1.dpad_left) partner = Partner.NONE;
         if (gamepad1.x) mode = Mode.QUALIS;
         if (gamepad1.y) mode = Mode.PLAYOFFS;
+        if (gamepad1.a) layout = Layout.ROW;
+        if (gamepad1.left_bumper) layout = Layout.COLUMN_FRONT;
+        if (gamepad1.right_bumper) layout = Layout.COLUMN_PASS;
+    }
+
+    /** The partner's layout that applies: columns only with a TOP partner. */
+    protected Layout layout() {
+        return partner == Partner.TOP ? layout : Layout.ROW;
     }
 
     @Override
@@ -203,9 +227,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         try {
             while (!isStarted() && !isStopRequested()) {
                 readSelection();
-                telemetry.addData("init", "3 TIPs %s: dpad up/down/left = partner TOP/BOTTOM/NO-SHOW, X/Y = QUALIS/PLAYOFFS",
-                        routeName());
+                telemetry.addData("init", "3 TIPs %s: dpad up/down/left = partner TOP/BOTTOM/NO-SHOW, X/Y = QUALIS/PLAYOFFS, "
+                        + "A/LB/RB = TOP pre-loads ROW/COLUMN nose in/COLUMN pass", routeName());
                 telemetry.addData("partner", partner.name());
+                telemetry.addData("layout", layout().name());
                 telemetry.addData("mode", mode.name());
                 telemetry.update();
                 idle();
@@ -283,6 +308,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         telemetry.addData("volleys", "%d", volleys);
         telemetry.addData("pose", "%.1f %.1f %.1f", r[0], r[1], r[2]);
         telemetry.addData("partner", partner.name());
+        telemetry.addData("layout", layout().name());
         telemetry.addData("mode", mode.name());
         telemetry.addData("cell", firstUp ? "FIRST" : "SECOND");
         telemetry.addData("event", event);
@@ -601,6 +627,16 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** The partner's 4 pre-loads, wherever the init selection says they are. Ends at the pickup, ready for chainOut(). */
     protected void partnerPickup() {
         carried = BALLS_PER_VOLLEY;
+        if (layout() == Layout.COLUMN_FRONT) {
+            travel(pose(new double[]{COLUMN_FRONT_PRE_X, COLUMN_TOP_Y, 180.0}), 4.5);
+            creep(true, COLUMN_FRONT_STOP_X, -1, 2.5);
+            return;
+        }
+        if (layout() == Layout.COLUMN_PASS) {
+            travel(pose(new double[]{COLUMN_PASS_X, COLUMN_PASS_PRE_Y, 90.0}), 4.5);
+            creep(false, COLUMN_PASS_STOP_Y, +1, 3.0);
+            return;
+        }
         switch (partner) {
             case TOP:
                 approachWall(new double[]{PARTNER_PICK_X, PARTNER_FAR_PRE_Y, 90.0}, 4.5);
@@ -625,7 +661,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double[] to = aimFor(firstUp);
         double[] r = red(follower.pose());
         double[] out;
-        if (partner == Partner.NONE) out = new double[]{LZ_EXIT_X_IN, r[1], 180.0};
+        if (layout() == Layout.COLUMN_FRONT) out = new double[]{r[0] + PARTNER_BACKOFF_IN, r[1], 180.0};
+        else if (partner == Partner.NONE) out = new double[]{LZ_EXIT_X_IN, r[1], 180.0};
         else if (partner == Partner.TOP) out = new double[]{r[0], r[1] - PARTNER_BACKOFF_IN, 90.0};
         else out = new double[]{r[0], r[1] + PARTNER_BACKOFF_IN, 270.0};
         chain(timeoutS, out, to);
