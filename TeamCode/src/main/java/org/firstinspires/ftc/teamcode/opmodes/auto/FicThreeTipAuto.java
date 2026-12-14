@@ -184,6 +184,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  CELL (twin, 14-dic, 25 seeds: QUALIS >= 2 TIPs 92 % on red, 2 runs sent POLLEN into the lowered CELL). Only a CELL
      *  that really is down pays it. */
     static final double LOOK_DOWN_S = 0.8;
+    /** Looks again (LOOK_DOWN_S each) when a CELL reads down that no TIP of ours can have lowered (see shoot()) [twin,
+     *  14-dic: a 2.5 s blackout over R1's 2b look cost a ~7 s detour to the other CELL and back, and with it TIP 3]. */
+    static final int RECHECK_LOOKS = 2;
     /** POLLEN that tip a CELL: the first one starts with 3 NECTAR and tips with 3; an empty one with 8 (twin, 12-dic:
      *  3 NECTAR + 2 POLLEN and 7 POLLEN do not tip). */
     static final int FIRST_START_NEED = 3, TIP_NEED = 8, BALLS_PER_VOLLEY = 4;
@@ -465,6 +468,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             if (!fits(VOLLEY_S, aim)) return false;
         }
         int r = volley(aim, first, true, carried);
+        // Down, but no TIP of ours can have lowered it: the last one was seen to rise (no suspect) and this CELL is short
+        // of a TIP. A blinded camera is likelier than a TIP we did not count (only a partner's could be), so it looks
+        // again before the detour to the other CELL, which costs ~7 s.
+        int c = first ? 0 : 1;
+        for (int k = 0; r < 0 && k < RECHECK_LOOKS && suspect == -1 && inCell[c] < need[c]; k++) {
+            if (k == 0) event = "recheck " + (first ? "FIRST" : "SECOND");
+            r = volley(aim, first, true, carried);
+        }
         if (r >= 0) return r > 0;
         // The CELL it came for is down: the other one is up (a TIP it did not count, or a partner's).
         fallbacks++;
