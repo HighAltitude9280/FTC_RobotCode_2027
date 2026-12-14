@@ -17,10 +17,14 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *    other one (the HIVE is a seesaw). The aim error is the mean, over all 8 tags in view, of tx minus that tag's tx
  *    with the robot aimed at the target ({@link #aimTxDeg(boolean, int)}), so it does not jump when a tag enters or
  *    leaves the image, and the lowered CELL's tags still aim when the raised CELL's are out of the image. The robot
- *    turns in place until the error is within {@link #TX_TOL_DEG} for {@link #ALIGNED_S}, or {@link #ALIGN_MAX_S}
- *    passes. Without a calibrated tag in view it does not turn and goes on: the driver aimed by hand.
- *  - SPINUP: the flywheel (set at the start) holds {@link #RPM} within its tolerance for {@link #SETTLE_S}, at most
- *    {@link #SPINUP_MAX_S}.
+ *    turns in place until the error is within {@link #TX_TOL_DEG} for {@link #ALIGNED_S}. It never fires blind:
+ *    without a target or a calibrated tag in view it stops and waits in ALIGN (telemetry: cell "-", error NaN) until
+ *    the driver releases, and there is no time limit that skips the alignment (Tupu, 13-dic: with the robot turned
+ *    away it fed with no target, and after the old 1 s limit it fed with more than 1 deg of error).
+ *  - SPINUP: the flywheel (set at the start) holds {@link #RPM} within its tolerance for {@link #SETTLE_S}; it does
+ *    not feed before that, however long it takes.
+ *  Not gated yet: the distance. RPM is one value for ~1.0-1.1 m; from elsewhere the burst misses (AutoShootAndMove
+ *  or an RPM-by-distance table, Kanban 2.5, is what fixes that).
  *  - FEED: gate open and intake in for {@link #FEED_S}; then gate closed, intake off: DONE.
  *
  * Numbers marked [twin] come from the team's simulator (a sim study of 4-ball bursts: 2030 rpm from
@@ -55,7 +59,7 @@ public class FicAutoShoot {
     public static double TX_TOL_DEG = 1.0, TURN_KP = 0.02, TURN_MIN = 0.06, TURN_MAX = 0.35;
     /** Sign of the turn command for a positive tx error [twin: converges with +1; the camera looks out of the back]. */
     public static double TURN_SIGN = 1.0;
-    public static double ALIGNED_S = 0.1, FIND_MAX_S = 0.1, ALIGN_MAX_S = 1.0, SETTLE_S = 0.15, SPINUP_MAX_S = 2.0;
+    public static double ALIGNED_S = 0.1, SETTLE_S = 0.15;
     /** Gate open and intake in [twin: the 4th ball leaves 1.04 s after the open command (servo 0.28 s + 3 x 0.252 s);
      *  1.0 s closed the gate 0.04 s before it; 1.3 s leaves ~0.26 s of margin]. */
     public static double FEED_S = 1.3;
@@ -108,7 +112,7 @@ public class FicAutoShoot {
                 if (robot.shooter.isAtTargetRPM()) {
                     if (settledSince < 0) settledSince = clock.seconds();
                 } else settledSince = -1;
-                if ((settledSince >= 0 && clock.seconds() - settledSince >= SETTLE_S) || since() >= SPINUP_MAX_S) {
+                if (settledSince >= 0 && clock.seconds() - settledSince >= SETTLE_S) {
                     robot.gate.open();
                     robot.intake.intakeIn();
                     to(State.FEED);
@@ -130,9 +134,9 @@ public class FicAutoShoot {
     private void align() {
         if (target == null) target = pickTarget();
         lastErr = target == null ? Double.NaN : aimError(target);
-        if (Double.isNaN(lastErr)) {                      // no raised CELL in view: keep the driver's aim
+        if (Double.isNaN(lastErr)) {                      // no target or no calibrated tag in view: never fire blind
             robot.drivetrain.stop();
-            if (since() >= (target == null ? FIND_MAX_S : ALIGN_MAX_S)) toSpinup();
+            alignedSince = -1;
             return;
         }
         if (Math.abs(lastErr) <= TX_TOL_DEG) {
@@ -145,7 +149,6 @@ public class FicAutoShoot {
             turn = Math.copySign(Math.min(TURN_MAX, Math.max(TURN_MIN, Math.abs(turn))), turn);
             robot.drivetrain.driveRobotCentric(0.0, 0.0, turn);
         }
-        if (since() >= ALIGN_MAX_S) toSpinup();
     }
 
     private void toSpinup() {
