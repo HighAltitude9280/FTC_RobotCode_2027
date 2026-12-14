@@ -15,8 +15,14 @@ public class FicOperatorProfile {
     private final Command manualShooterCommand;
 
     // Provisional twin presets; calibrate against the physical shooter.
+    // [supuesto] 2090 RPM from the simulated autonomous preload.
+    // Assumes shooter efficiency eta = 0.50; recalibrate in 4.2.
     public static double NEAR_RPM = 2090.0;
+    // [supuesto] 2135 RPM from the simulated shooting table at 1.1 m.
+    // Assumes shooter efficiency eta = 0.50; recalibrate in 4.2.
     public static double MID_RPM = 2135.0;
+    // [supuesto] 2287 RPM from the simulated shooting table at 1.3 m.
+    // Assumes shooter efficiency eta = 0.50; recalibrate in 4.2.
     public static double FAR_RPM = 2287.0;
 
     private double requestedRPM = 0.0;
