@@ -145,10 +145,6 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  38 runs: 4.1-5.1 s from the last ball of the volley before to the first ball of the GARDEN's (median 4.56), and
      *  the first ball leaves after the gate opens, so 5.0 s covers them all. The straight-line estimate said ~6.1 s. */
     static final double GARDEN_CYCLE_S = 5.0;
-    /** PLAYOFFS budgets the GARDEN with the fastest measured cycle (same 38 runs): a TIP is 20 points and the PARK 5,
-     *  which PLAYOFFS reaches in ~40 % of the runs, so a GARDEN that may just make it is worth trying; a late one keeps
-     *  its POLLEN for TELEOP (no volley opens after LAST_RELEASE_S). */
-    static final double GARDEN_CYCLE_MIN_S = 4.1;
     /** Time to drive a leg: PARK_BASE_S + path length (pathIn, by the lane for long legs) / PARK_IN_PER_S [twin: an 89 in
      *  lane leg to PARK with its last corner took ~3.6 s; 45 in/s on the straight distance parked at 30.2 s]. */
     static final double PARK_BASE_S = 0.8, PARK_IN_PER_S = 35.0, PARK_MARGIN_S = 0.3;
@@ -724,8 +720,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected boolean worthGarden(int ballsComing) {
         double[] here = red(follower.pose()), aim = aimFor(firstUp);
         if (firstUp && aim == SHOOT_FIRST && Math.hypot(here[0] - aim[0], here[1] - aim[1]) < 6.0)
-            return t() + (mode == Mode.PLAYOFFS ? GARDEN_CYCLE_MIN_S : GARDEN_CYCLE_S) <= LAST_RELEASE_S
-                    && fits(GARDEN_CYCLE_S + VOLLEY_S, aim) && tipReachable(ballsComing);
+            return t() + GARDEN_CYCLE_S <= LAST_RELEASE_S && fits(GARDEN_CYCLE_S + VOLLEY_S, aim) && tipReachable(ballsComing);
         return worth(GARDEN_PRE, CREEP_S + DWELL_S, new double[]{GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0}, ballsComing);
     }
 
