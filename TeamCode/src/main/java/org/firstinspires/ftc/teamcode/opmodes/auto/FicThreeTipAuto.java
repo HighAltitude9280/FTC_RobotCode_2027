@@ -147,8 +147,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     static final double WATCH_RECENT_S = 0.6;
     static final int UP_TAGS = 2;
     /** On the aim pose this long with the camera connected and none of the CELL's tags in view = down. With the CELL down
-     *  the camera may see no tag at all, so "no result" counts as none (a disconnected camera never triggers it). */
-    static final double LOOK_S = 0.3;
+     *  the camera may see no tag at all, so "no result" counts as none (a disconnected camera never triggers it). Longer
+     *  than a blind burst plus the camera's latency: with 0.3 s, a 0.5 s blind burst 0.1 s late read "down" on a raised
+     *  CELL (twin, 14-dic, 25 seeds: QUALIS >= 2 TIPs 92 % on red, 2 runs sent POLLEN into the lowered CELL). It only
+     *  costs time when the CELL really is down; an up CELL ends the look at its first frame with UP_TAGS. */
+    static final double LOOK_S = 0.8;
     /** POLLEN that tip a CELL: the first one starts with 3 NECTAR and tips with 3; an empty one with 8 (twin, 12-dic:
      *  3 NECTAR + 2 POLLEN and 7 POLLEN do not tip). */
     static final int FIRST_START_NEED = 3, TIP_NEED = 8, BALLS_PER_VOLLEY = 4;
