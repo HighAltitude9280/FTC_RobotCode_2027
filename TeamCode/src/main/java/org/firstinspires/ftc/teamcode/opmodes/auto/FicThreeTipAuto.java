@@ -82,6 +82,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  ~0.1 in inside the catch with ~0.2 in to the partner [twin; the intake width is not measured]. */
     static final double COLUMN_TOP_Y = 124.9;
     static final double COLUMN_FRONT_PRE_X = 31.0, COLUMN_FRONT_STOP_X = 22.5;
+    /** FRONT: up the lane only to LANE_Y, below the column (its bottom ball at y 120.4 in); out to OUT_X still below it;
+     *  straight up at OUT_X to the column's centre line, ~9.7 in from the balls; then nose first to the PRE pose. Up the
+     *  lane at x 28 in, the side ran ~1.1-1.7 in from the balls, and blue's 1-4 in of drift between where the robot is
+     *  and where it believes it is swept the column into the corner (twin, 14-dic: blue, 3 of 50 seeds, no pre-load
+     *  picked, no TIP 2; going out to 31 in still swept 1 of them). */
+    static final double COLUMN_FRONT_LANE_Y = 104.0, COLUMN_FRONT_OUT_Y = 110.0, COLUMN_FRONT_OUT_X = 36.0;
     static final double COLUMN_PASS_X = 23.6, COLUMN_PASS_PRE_Y = 108.0, COLUMN_PASS_STOP_Y = 134.0;
 
     /** GARDEN: 4 POLLEN against the audience wall, y 1.4 in, x 1.4..10.0 in. Nose in. */
@@ -665,7 +671,13 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void partnerPickup() {
         carried = BALLS_PER_VOLLEY;
         if (layout() == Layout.COLUMN_FRONT) {
-            travel(pose(new double[]{COLUMN_FRONT_PRE_X, COLUMN_TOP_Y, 180.0}), 4.5);
+            double[] f = red(follower.pose()), g = {COLUMN_FRONT_PRE_X, COLUMN_TOP_Y, 180.0};
+            if (f[1] < COLUMN_FRONT_LANE_Y - 30.0) {
+                double[] in = {LANE_X_IN, f[1] + Math.copySign(laneIn(f, g), g[1] - f[1]), 180.0};
+                chain(4.5, in, new double[]{LANE_X_IN, COLUMN_FRONT_LANE_Y, 180.0},
+                        new double[]{COLUMN_FRONT_OUT_X, COLUMN_FRONT_OUT_Y, 180.0},
+                        new double[]{COLUMN_FRONT_OUT_X, COLUMN_TOP_Y, 180.0}, g);
+            } else travel(pose(g), 4.5);
             creep(true, COLUMN_FRONT_STOP_X, -1, 2.5);
             return;
         }
