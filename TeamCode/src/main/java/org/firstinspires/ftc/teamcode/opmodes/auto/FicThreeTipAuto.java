@@ -7,6 +7,7 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 
@@ -150,6 +151,17 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** Aim hold + feed of one volley, for the QUALIS time check (twin: ~1.3 s on a settled pose). */
     static final double VOLLEY_S = SETTLE_S + FEED_S + 0.3;
     static final double AIM_IN = 1.0, AIM_DEG = 1.5;   // on the aim pose before a volley
+    /** Aim by tags (14-dic, odometry robustness): at SHOOT_FIRST / SHOOT_SECOND the volley also turns until the tx of
+     *  the CELL tags in view matches FicAutoShoot's calibration at that pose (mean error within TAG_TOL_DEG), so a
+     *  pose the odometry has drifted from still points at the CELL. Off by default (relocalization only behind
+     *  a flag); B in init turns it on. Twin, A2 odometry error H3: the balls that miss the CELL go from 12 to 41 in 50
+     *  PLAYOFFS runs, all from volley 2 on. */
+    public static boolean AIM_BY_TAGS = false;
+    /** Tag aim: tolerance, largest turn off the planned heading, time on the aim before a frame counts (the image lags
+     *  the turn), and the sign of the turn for a positive tx error [twin: -1 converges; with +1 a 3.7 deg error grew to
+     *  9.3; the camera looks out of the back]. After TAG_MAX_TURNS corrections it fires on the odometry's aim. */
+    static final double TAG_TOL_DEG = 1.0, TAG_MAX_DEG = 8.0, TAG_SETTLE_S = 0.12, TAG_SIGN = -1.0;
+    static final int TAG_MAX_TURNS = 3;
 
     /** Tags under each CELL (manual 9.9: tag36h11, IDs 30-45), seen in the twin from our shot poses [supuesto: which ID
      *  is under which CELL on the real field follows the simulator's field model; check on the field]. */
@@ -195,6 +207,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected String step = "init";
     protected Partner partner = Partner.NONE;
     protected Mode mode = Mode.QUALIS;
+    protected boolean aimByTags = AIM_BY_TAGS;
+    /** Aim by tags, for the logs: each frame used, "t:error>held heading" (RED degrees). */
+    private final StringBuilder tagLog = new StringBuilder();
     protected Layout layout = Layout.ROW;
     protected int volleys = 0;
     /** Belief: which CELL is up (true = the first, the one SHOOT_FIRST faces) and the POLLEN in each since it rose. */
@@ -240,6 +255,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (gamepad1.a) layout = Layout.ROW;
         if (gamepad1.left_bumper) layout = Layout.COLUMN_FRONT;
         if (gamepad1.right_bumper) layout = Layout.COLUMN_PASS;
+        if (gamepad1.b) aimByTags = true;
     }
 
     /** The partner's layout that applies: columns only with a TOP partner. */
@@ -338,6 +354,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
         telemetry.addData("volleys", "%d", volleys);
         telemetry.addData("pose", "%.1f %.1f %.1f", r[0], r[1], r[2]);
+        if (aimByTags) telemetry.addData("tag_aim", tagLog.toString().trim());
         telemetry.addData("partner", partner.name());
         telemetry.addData("layout", layout().name());
         telemetry.addData("mode", mode.name());
@@ -387,6 +404,19 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** Aim pose for a CELL (true = first). Routes may shoot from other points. */
     protected double[] aimFor(boolean first) {
         return first ? SHOOT_FIRST : SHOOT_SECOND;
+    }
+
+    /** Mean (tx - calibrated tx) of our CELL tags in view, at SHOOT_SECOND (cellAPose) or SHOOT_FIRST; NaN if none is
+     *  calibrated there. The calibration is FicAutoShoot's (AIM_TX_A_DEG at SHOOT_SECOND, AIM_TX_B_DEG at SHOOT_FIRST). */
+    private double tagAimErrorDeg(boolean cellAPose) {
+        double sum = 0;
+        int n = 0;
+        for (int[] tags : new int[][]{tagsOf(true), tagsOf(false)})
+            for (int id : tags) {
+                double e = robot.limelight.tagTxDeg(id) - FicAutoShoot.aimTxDeg(cellAPose, id);
+                if (!Double.isNaN(e)) { sum += e; n++; }
+            }
+        return n == 0 ? Double.NaN : sum / n;
     }
 
     private int[] tagsOf(boolean first) {
@@ -504,14 +534,35 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double onAimS = 0, lastT = t();
         int[] ids = tagsOf(first);
         lookFrames = 0; lookBest = 0;
+        // Aim by tags (AIM_BY_TAGS): aimH is the heading held; it moves to where the tags say the CELL is.
+        boolean tagAim = aimByTags && (aim == SHOOT_FIRST || aim == SHOOT_SECOND);
+        boolean tagSeen = false, tagOk = false;
+        int tagTurns = 0;
+        double aimH = aim[2];
         while (opModeIsActive() && t() < LAST_RELEASE_S) {
             loop("aim");
             double[] r = red(follower.pose());
-            double dh = Math.abs(Math.IEEEremainder(r[2] - aim[2], 360.0));
+            double dh = Math.abs(Math.IEEEremainder(r[2] - aimH, 360.0));
             boolean onAim = Math.hypot(r[0] - aim[0], r[1] - aim[1]) < AIM_IN && dh < AIM_DEG;
             double now = t();
             if (onAim) onAimS += now - lastT; else onAimS = 0;
             lastT = now;
+            if (tagAim && onAim && onAimS >= TAG_SETTLE_S && robot.limelight.isNewFrame()
+                    && robot.limelight.hasFreshResult()) {
+                double e = tagAimErrorDeg(aim == SHOOT_SECOND);
+                if (!Double.isNaN(e)) {
+                    tagSeen = true;
+                    tagLog.append(String.format("%.1f:%.1f>%.1f ", t(), e, aimH));
+                    tagOk = Math.abs(e) <= TAG_TOL_DEG || tagTurns >= TAG_MAX_TURNS;
+                    if (!tagOk) {
+                        tagTurns++;
+                        double off = Math.IEEEremainder(r[2] + TAG_SIGN * e - aim[2], 360.0);
+                        aimH = aim[2] + Math.max(-TAG_MAX_DEG, Math.min(TAG_MAX_DEG, off));
+                        follower.hold(pose(new double[]{aim[0], aim[1], aimH}));
+                        onAimS = 0;
+                    }
+                }
+            }
             if (look && onAim && robot.limelight.isNewFrame() && robot.limelight.hasFreshResult()) {
                 int n = 0;
                 for (int id : ids) if (robot.limelight.seesTag(id)) n++;
@@ -523,7 +574,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             if (down) return -1;
             boolean settledLook = !look || best >= UP_TAGS || !robot.limelight.isConnected()
                     || (onAimS >= (best > 0 ? LOOK_S : LOOK_DOWN_S) && t() - lastVolleyEnd >= TIP_SETTLE_S);
-            if (onAim && robot.shooter.isAtTargetRPM() && settledLook) {
+            boolean tagsAgree = !tagAim || tagOk || !tagSeen;
+            if (onAim && robot.shooter.isAtTargetRPM() && settledLook && tagsAgree) {
                 if (settled < 0) settled = w.seconds();
                 if (w.seconds() - settled >= SETTLE_S) break;
             } else settled = -1;
