@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.teleOp;
 
 import com.pedropathing.ivy.Scheduler;
+import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -10,6 +11,10 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 
 @TeleOp(name = "FicTeleOp", group = "Fic")
 public class FicTeleOp extends LinearOpMode {
+
+    protected boolean isBlueAlliance() {
+        return false;
+    }
 
     @Override
     public void runOpMode() {
@@ -24,7 +29,15 @@ public class FicTeleOp extends LinearOpMode {
         FicOperatorProfile operator =
                 new FicOperatorProfile(gamepad2, robot);
 
+        FicAutoShoot autoShoot =
+                new FicAutoShoot(robot, isBlueAlliance());
+
+        boolean autoActive = false;
+        boolean autoBlocked = false;
+
         try {
+            telemetry.addData("alliance",
+                    isBlueAlliance() ? "BLUE" : "RED");
             telemetry.addData("init", "ok");
             telemetry.update();
 
@@ -39,11 +52,56 @@ public class FicTeleOp extends LinearOpMode {
             while (opModeIsActive()) {
 
                 robot.periodic();
-                driver.update();
-                operator.update();
-                driver.updateIntake(operator.isReverseRequested());
+
+                boolean held = driver.isAutoShootRequested();
+                boolean cancel = operator.isAutoCancelRequested();
+                boolean reverse = operator.isReverseRequested();
+
+                // Require a fresh trigger press after a manual override.
+                if (!held) {
+                    autoBlocked = false;
+                } else if (cancel || reverse
+                        || driver.isGateOverrideRequested()) {
+                    autoBlocked = true;
+                }
+
+                boolean automatic = held && !autoBlocked;
+
+                if (automatic && !autoActive) {
+                    driver.suspendManual();
+                }
+
+                if (!automatic) {
+                    autoShoot.update(false);
+
+                    if (autoActive) {
+                        // Return CANCELLED to IDLE before the next press.
+                        autoShoot.update(false);
+                        driver.start();
+                    }
+                }
+
+                driver.update(automatic);
+                operator.update(automatic);
+
+                if (!automatic) {
+                    driver.updateIntake(reverse);
+                }
 
                 Scheduler.execute();
+
+                if (automatic) {
+                    autoShoot.update(true);
+                } else if (cancel) {
+                    robot.shooter.stop();
+                }
+
+                autoActive = automatic;
+
+                telemetry.addData("auto_shoot", autoShoot.state());
+                telemetry.addData("auto_cell", autoShoot.targetCell());
+                telemetry.addData("auto_error", autoShoot.lastErrDeg());
+                telemetry.addData("auto_blocked", autoBlocked);
 
                 telemetry.addData("shooter_rpm",
                         robot.shooter.getCurrentRPM());
@@ -64,6 +122,7 @@ public class FicTeleOp extends LinearOpMode {
             }
 
         } finally {
+            autoShoot.update(false);
             driver.stop();
             operator.stop();
             robot.stopAll();

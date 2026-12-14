@@ -36,9 +36,13 @@ public class FicOperatorProfile {
         return gamepad.left_bumper;
     }
 
-    public void update() {
+    public boolean isAutoCancelRequested() {
+        return gamepad.b;
+    }
 
-        boolean currentA = gamepad.a;
+    public void update(boolean automatic) {
+
+        boolean currentA = gamepad.a && !automatic && !gamepad.b;
 
         if (currentA && !previousA) {
             manualShooterCommand.schedule();
@@ -49,7 +53,7 @@ public class FicOperatorProfile {
         previousA = currentA;
         boolean currentOptions = gamepad.options;
 
-        if (currentOptions && !previousOptions) {
+        if (currentOptions && !previousOptions && !automatic) {
             resetYawCommand.schedule();
         }
 

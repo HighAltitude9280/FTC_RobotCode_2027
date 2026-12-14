@@ -94,9 +94,24 @@ public class FicDriverProfile {
         driveCommand.schedule();
     }
 
-    public void update() {
+    public boolean isAutoShootRequested() {
+        return gamepad.right_trigger > 0.2;
+    }
 
-        boolean currentRB = gamepad.right_bumper;
+    public boolean isGateOverrideRequested() {
+        return gamepad.right_bumper;
+    }
+
+    public void suspendManual() {
+        if (driveCommand.isScheduled()) {
+            driveCommand.cancel();
+        }
+        updateIntakeStop();
+    }
+
+    public void update(boolean automatic) {
+
+        boolean currentRB = gamepad.right_bumper && !automatic;
 
         if (currentRB && !previousRB) {
             gateOverrideCommand.schedule();
@@ -108,7 +123,7 @@ public class FicDriverProfile {
         boolean currentOptions = gamepad.options;
         boolean currentLB = gamepad.left_bumper;
 
-        if (currentOptions && !previousOptions) {
+        if (currentOptions && !previousOptions && !automatic) {
             resetYawCommand.schedule();
         }
 
