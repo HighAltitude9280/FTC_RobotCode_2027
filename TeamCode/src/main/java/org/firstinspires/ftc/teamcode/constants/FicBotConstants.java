@@ -60,8 +60,8 @@ public final class FicBotConstants {
      * One encoder (the leader's) and one software velocity loop; both motors get the same power.
      */
     public static final class Shooter {
-        public static final String LEADER_NAME = "shooterLeft";    // EH motor 0, encoder read
-        public static final String FOLLOWER_NAME = "shooterRight"; // EH motor 1, encoder unused
+        public static final String LEADER_NAME = "shooter1";    // EH motor 0, encoder read
+        public static final String FOLLOWER_NAME = "shooter2"; // EH motor 1, encoder unused
         public static final DcMotorSimple.Direction LEADER_DIRECTION = DcMotorSimple.Direction.FORWARD;     // [supuesto]
         public static final DcMotorSimple.Direction FOLLOWER_DIRECTION = DcMotorSimple.Direction.REVERSE;   // [supuesto] geared: they turn opposite
         public static final double TICKS_PER_REV = 28.0;           // goBILDA 5203 6000 rpm, encoder at the motor
