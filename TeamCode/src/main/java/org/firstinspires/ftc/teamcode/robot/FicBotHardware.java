@@ -27,6 +27,11 @@ public class FicBotHardware {
     public final Limelight3AIO limelight;
 
     public FicBotHardware(HardwareMap hardwareMap) {
+        this(hardwareMap, false);
+    }
+
+    /** dualScoop: pala B, two servos ({@link FicBotConstants.Scoop#RIGHT_SERVO_NAME} is only requested then). */
+    public FicBotHardware(HardwareMap hardwareMap, boolean dualScoop) {
         drivetrain =
                 new MecanumDrivetrainIO(
                         hardwareMap,
@@ -44,7 +49,10 @@ public class FicBotHardware {
 
         intakeIndexer = new IntakeIndexerMotorIO(hardwareMap, FicBotConstants.IntakeIndexer.MOTOR_NAME);
         gate = new ServoGateIO(hardwareMap, FicBotConstants.Gate.SERVO_NAME);
-        scoop = new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME);
+        scoop = dualScoop
+                ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME,
+                        FicBotConstants.Scoop.DUAL_STOWED_POSITION, FicBotConstants.Scoop.DUAL_DEPLOYED_POSITION)
+                : new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME);
         limelight = new Limelight3AIO(hardwareMap, FicBotConstants.Limelight.NAME);
     }
 }

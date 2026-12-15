@@ -146,8 +146,19 @@ public final class FicBotConstants {
     /** Pala (scoop), toggled with LB. */
     public static final class Scoop {
         public static final String SERVO_NAME = "scoop";           // CH servo 1
-        public static final double STOWED_POSITION = 0.0;          // [supuesto]
-        public static final double DEPLOYED_POSITION = 0.6;        // [supuesto]
+        // Pala A (short arm, pivot on the intake axle): stowed at 100 deg, down at -23.2 deg (CAD),
+        // a 123.2 deg stroke through a 40T:40T gear (1:1). With a 270 deg servo range [inferido] that is
+        // 123.2 / 270 = 0.456 of the position range. Position 0 = stowed is set by the gear's phase at assembly;
+        // the turning direction is a [supuesto]: flip both values if the pala goes the wrong way.
+        public static final double STOWED_POSITION = 0.0;          // [calculo]
+        public static final double DEPLOYED_POSITION = 0.456;      // [calculo]
+
+        // Pala B (high pivot, two servos, one per side on the frame's inner plates, splines on the pivot): stowed
+        // at 120 deg, down at -53.7 deg (CAD), a 173.7 deg stroke driven directly: 173.7 / 270 = 0.643. Only built in
+        // dual mode (chosen at init of the pala test); the right servo faces the left one, so it runs REVERSE.
+        public static final String RIGHT_SERVO_NAME = "scoopRight"; // CH servo 2, pala B only
+        public static final double DUAL_STOWED_POSITION = 0.0;      // [calculo]
+        public static final double DUAL_DEPLOYED_POSITION = 0.643;  // [calculo]
 
         private Scoop() {}
     }

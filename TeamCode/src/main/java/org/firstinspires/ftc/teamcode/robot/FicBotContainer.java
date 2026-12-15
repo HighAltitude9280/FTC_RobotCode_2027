@@ -26,7 +26,12 @@ public class FicBotContainer {
     public final Limelight limelight;
 
     public FicBotContainer(HardwareMap hardwareMap) {
-        hardware = new FicBotHardware(hardwareMap);
+        this(hardwareMap, false);
+    }
+
+    /** dualScoop: pala B with two servos (see {@link FicBotHardware}). */
+    public FicBotContainer(HardwareMap hardwareMap, boolean dualScoop) {
+        hardware = new FicBotHardware(hardwareMap, dualScoop);
 
         drivetrain = new Drivetrain(hardware.drivetrain);
         shooter = new Shooter(hardware.shooter, ShooterGains.FIC_BOT);

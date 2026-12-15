@@ -5,24 +5,46 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 
+/** One servo (pala A) or two facing each other (pala B, the right one reversed), driven to the same position. */
 public class ServoScoopIO implements ScoopIO {
     private final Servo servo;
-    private boolean deployed = false;
+    private final Servo right;
+    private final double stowed, deployed;
+    private boolean isDeployed = false;
 
     public ServoScoopIO(HardwareMap hardwareMap, String servoName) {
+        this(hardwareMap, servoName, null,
+                FicBotConstants.Scoop.STOWED_POSITION, FicBotConstants.Scoop.DEPLOYED_POSITION);
+    }
+
+    /** rightName null = one servo. */
+    public ServoScoopIO(HardwareMap hardwareMap, String servoName, String rightName, double stowed, double deployed) {
+        this.stowed = stowed;
+        this.deployed = deployed;
         servo = hardwareMap.get(Servo.class, servoName);
+        if (rightName != null) {
+            right = hardwareMap.get(Servo.class, rightName);
+            right.setDirection(Servo.Direction.REVERSE);
+        } else {
+            right = null;
+        }
         setDeployed(false);
     }
 
     @Override
     public void setDeployed(boolean deployed) {
-        this.deployed = deployed;
-        servo.setPosition(
-                deployed ? FicBotConstants.Scoop.DEPLOYED_POSITION : FicBotConstants.Scoop.STOWED_POSITION);
+        this.isDeployed = deployed;
+        double p = deployed ? this.deployed : stowed;
+        servo.setPosition(p);
+        if (right != null) right.setPosition(p);
     }
 
     @Override
     public boolean isDeployed() {
-        return deployed;
+        return isDeployed;
+    }
+
+    public boolean isDual() {
+        return right != null;
     }
 }
