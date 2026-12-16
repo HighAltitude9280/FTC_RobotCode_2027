@@ -68,7 +68,11 @@ public class TwinMotorShooterIO implements ShooterIO {
             return;
         }
         double error = targetRPM - rpm;
-        if (dt > 0.0) integral += error * dt;
+        if (dt > 0.0 && Math.abs(error) < FicBotConstants.Shooter.I_ZONE_RPM) integral += error * dt;
+        if (kI > 0.0) {                                  // anti-windup: the I term never exceeds I_MAX_POWER
+            double cap = FicBotConstants.Shooter.I_MAX_POWER / kI;
+            integral = Math.max(-cap, Math.min(cap, integral));
+        }
         double derivative = dt > 0.0 ? (error - lastError) / dt : 0.0;
         lastError = error;
 

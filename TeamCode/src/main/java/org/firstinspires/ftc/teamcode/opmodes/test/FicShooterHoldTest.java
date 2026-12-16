@@ -15,15 +15,15 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 /**
  * Manual shooting test with the match flywheel: like a manual test (drive, collect, gate by hand), but the flywheel
  * runs the real velocity loop (FicBotContainer's shooter) at the match shot RPM the whole time, and the gate opens by
- * itself once the wheel is on speed and stays open while it is on target. Checks that the robot still shoots as before and that "at 2090 RPM the gate
+ * itself (RT held) once the wheel is on speed. Checks that the robot still shoots as before and that "at 2090 RPM the gate
  * opens" works on the robot.
  *
  * <p>Motor directions: FicBotConstants, as Tupu checked them on the robot (16-dic). After START, gamepad 1:
  * <ul>
  *   <li>sticks: drive (robot centric, {@link #DRIVE_SCALE});</li>
- *   <li>the gate opens by itself once the RPM has been within tolerance for {@link FicAutoShoot#SETTLE_S} and stays
- *       open while the wheel is on target; it closes after {@link #CLOSE_AFTER_S} out of tolerance;</li>
- *   <li>LB, RB or RT held: intake/indexer in at {@link #INDEXER_VOLTS} (battery compensated);</li>
+ *   <li>LB/RB held: collect with the gate closed, indexer at {@link #COLLECT_VOLTS};</li>
+ *   <li>RT held: shoot. The gate opens once the RPM has been within tolerance for {@link FicAutoShoot#SETTLE_S} and
+ *       stays open while RT is held, indexer at {@link #FEED_VOLTS}; releasing RT closes it;</li>
  *   <li>A: flywheel on/off (on at START); dpad up/down: target RPM +-10; B: everything off.</li>
  * </ul>
  * If the wheel stays under half its target at full power for {@link #FIGHT_S}, the flywheel is cut and the
@@ -32,7 +32,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * <p>Traceability: a {@link RunLog} per run (APK commit and live gains in the header), a "gate_open" row with the live
  * values at every opening, and the hubs' LEDs at {@link HubLed#MARK} while the gate is open.
  */
-@Configurable   // Panels: HOLD_RPM, DRIVE_SCALE, CLOSE_AFTER_S, INDEXER_VOLTS
+@Configurable   // Panels: HOLD_RPM, DRIVE_SCALE, FEED_VOLTS, COLLECT_VOLTS
 @TeleOp(name = "Fic Shooter Hold Test", group = "Fic")
 public class FicShooterHoldTest extends LinearOpMode {
     /** The match shot RPM: the operator's near preset and the AUTO preload (twin, eta 0.5 [supuesto]). */
@@ -41,20 +41,17 @@ public class FicShooterHoldTest extends LinearOpMode {
     public static final double STEP_RPM = 10.0;
     /** Full power for this long with the wheel under half its target: something is wrong, cut the flywheel. */
     public static final double FIGHT_S = 1.5;
-    /** The gate closes after the wheel has been out of tolerance this long (a ball's dip is shorter). */
-    public static double CLOSE_AFTER_S = 0.5;
-    /**
-     * Indexer voltage, compensated with the battery: the same roller speed with a fresh (14.7 V) or a tired battery.
-     * 12 V is the motor's rated voltage (goBILDA 5203 312 rpm); power = INDEXER_VOLTS / battery, capped at 1.
-     */
-    public static double INDEXER_VOLTS = 12.0;
+    /** Indexer voltage while the gate is open (shooting); battery compensated, 12 V = the motor's rated voltage. */
+    public static double FEED_VOLTS = 12.0;
+    /** Indexer voltage while collecting against the closed gate [supuesto: tune in Panels]. */
+    public static double COLLECT_VOLTS = 8.0;
 
     private enum Shot { OFF, WAITING, OPEN }
 
     private FicBotContainer robot;
     private RunLog log;
     private final ElapsedTime clock = new ElapsedTime();
-    private double target = HOLD_RPM, inRangeSince = -1, outSince = -1, openedAt = -1, fightSince = -1, lastShotS = -1;
+    private double target = HOLD_RPM, inRangeSince = -1, openedAt = -1, fightSince = -1, lastShotS = -1;
     private double intakePower = 0.0;
     private boolean shooterOn = true, fighting = false, ledMark = false;
     private int openings = 0;
@@ -67,7 +64,7 @@ public class FicShooterHoldTest extends LinearOpMode {
                 "volts", "gate_open", "intake_power");
         HubLed.set(hardwareMap, HubLed.IDLE);
 
-        telemetry.addLine("Fic Shooter Hold Test: la compuerta abre sola en 2090; LB/RB/RT = indexer");
+        telemetry.addLine("Fic Shooter Hold Test: LB/RB recoge, RT tira (abre al llegar a 2090)");
         telemetry.addData("rpm objetivo", "%.0f", HOLD_RPM);
         telemetry.addData("log", log.fileName());
         telemetry.update();
@@ -119,30 +116,34 @@ public class FicShooterHoldTest extends LinearOpMode {
                 boolean inRange = robot.shooter.getTargetRPM() > 0 && robot.shooter.isAtTargetRPM();
                 if (inRange) { if (inRangeSince < 0) inRangeSince = now; } else inRangeSince = -1;
 
-                // Gate: open while the wheel is on its target (in tolerance for SETTLE_S); closes only after it has
-                // been out of tolerance for CLOSE_AFTER_S, so the dip of a ball leaving does not shut it mid-burst
-                if (inRange) outSince = -1; else if (outSince < 0) outSince = now;
+                // Shooting: RT held -> the gate opens once the wheel is on target and stays open while RT is held
+                // (a ball's dip does not shut it); released -> closes. The indexer feeds at FEED_VOLTS while open.
+                boolean rt = gamepad1.right_trigger > 0.2 && !gamepad1.b;
                 boolean onTarget = inRangeSince >= 0 && now - inRangeSince >= FicAutoShoot.SETTLE_S;
-                if (shot != Shot.OPEN) shot = robot.shooter.getTargetRPM() > 0 ? Shot.WAITING : Shot.OFF;
-                if (shot == Shot.WAITING && onTarget && !gamepad1.b) {
-                    shot = Shot.OPEN;
-                    openedAt = now;
-                    openings++;
-                    robot.gate.open();
-                    event = "gate_open " + FicShotTest.liveParams();
-                } else if (shot == Shot.OPEN && (gamepad1.b || robot.shooter.getTargetRPM() <= 0
-                        || (outSince >= 0 && now - outSince >= CLOSE_AFTER_S))) {
-                    robot.gate.close();
-                    lastShotS = now - openedAt;
-                    event = "gate_close";
-                    shot = robot.shooter.getTargetRPM() > 0 ? Shot.WAITING : Shot.OFF;
+                if (rt) {
+                    if (shot == Shot.OFF) shot = Shot.WAITING;
+                    if (shot == Shot.WAITING && onTarget) {
+                        shot = Shot.OPEN;
+                        openedAt = now;
+                        openings++;
+                        robot.gate.open();
+                        event = "gate_open " + FicShotTest.liveParams();
+                    }
+                } else if (shot != Shot.OFF) {
+                    if (shot == Shot.OPEN) {
+                        robot.gate.close();
+                        lastShotS = now - openedAt;
+                        event = "gate_close";
+                    }
+                    shot = Shot.OFF;
                 }
 
-                // Intake/indexer: LB, RB or RT held, at INDEXER_VOLTS
-                boolean feed = gamepad1.left_bumper || gamepad1.right_bumper || gamepad1.right_trigger > 0.2;
+                // Indexer: feeding while the gate is open (FEED_VOLTS); LB/RB collect against the closed gate
+                // (COLLECT_VOLTS, lower so the stack does not push the gate's horn off its spline)
+                boolean collect = gamepad1.left_bumper || gamepad1.right_bumper;
+                double volts = gamepad1.b ? 0.0 : shot == Shot.OPEN ? FEED_VOLTS : collect ? COLLECT_VOLTS : 0.0;
                 double battery = robot.hardware.shooter.getBatteryVolts();
-                double want = gamepad1.b || !feed ? 0.0
-                        : Math.min(1.0, INDEXER_VOLTS / (battery > 1.0 ? battery : 12.0));
+                double want = volts <= 0.0 ? 0.0 : Math.min(1.0, volts / (battery > 1.0 ? battery : 12.0));
                 if (Math.abs(want - intakePower) > 0.01 || (want == 0.0 && intakePower != 0.0)) {
                     robot.hardware.intakeIndexer.setIntakeMotorPower(want);
                     intakePower = want;
@@ -168,8 +169,9 @@ public class FicShooterHoldTest extends LinearOpMode {
     private void show(double now, double rpm, boolean inRange) {
         String state = fighting ? "SHOOTER CORTADO: a toda potencia no pasa de la mitad de la rpm"
                 : robot.shooter.getTargetRPM() <= 0 ? "SHOOTER APAGADO (A lo prende)"
-                : shot == Shot.OPEN ? String.format("EN META: compuerta abierta hace %.2f s (LB/RB/RT = indexer)", now - openedAt)
-                : "SUBIENDO: compuerta cerrada hasta llegar a la meta";
+                : shot == Shot.OPEN ? String.format("TIRANDO: compuerta abierta hace %.2f s", now - openedAt)
+                : shot == Shot.WAITING ? "RT: esperando la rpm para abrir"
+                : inRange ? "LISTO: RT para tirar, LB/RB para recoger" : "SUBIENDO";
         telemetry.addData("estado", state);
         telemetry.addData("rpm", "%.0f / %.0f  (error %+.0f, tolerancia +-%.0f)", rpm, robot.shooter.getTargetRPM(),
                 rpm - robot.shooter.getTargetRPM(), FicBotConstants.Shooter.RPM_TOLERANCE);
@@ -177,7 +179,7 @@ public class FicShooterHoldTest extends LinearOpMode {
         telemetry.addData("potencia shooter", "%.2f", robot.hardware.shooter.getAppliedPower());
         telemetry.addData("bateria", "%.2f V", robot.hardware.shooter.getBatteryVolts());
         telemetry.addData("compuerta", robot.gate.isOpen() ? "ABIERTA" : "cerrada");
-        telemetry.addData("indexer", "%.2f de potencia = %.1f V (LB/RB/RT; INDEXER_VOLTS en Panels)", intakePower, INDEXER_VOLTS);
+        telemetry.addData("indexer", "%.2f de potencia (recoger %.1f V, tirar %.1f V)", intakePower, COLLECT_VOLTS, FEED_VOLTS);
         telemetry.addData("aperturas", "%d  (ultima: abierta %.2f s)", openings, lastShotS);
         telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
         telemetry.update();

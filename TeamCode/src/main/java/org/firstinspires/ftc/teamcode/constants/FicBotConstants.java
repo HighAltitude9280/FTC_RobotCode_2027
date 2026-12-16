@@ -77,7 +77,12 @@ public final class FicBotConstants {
         // kV = 0.548 / 1757 = 0.00031 (the catalog's 1/6000 left the wheel 333 rpm short with kI = 0).
         public static double kV = 0.00031;
         public static double kP = 0.0006;        // [supuesto]
-        public static double kI = 0.0;
+        // Measured 16-dic: with kI = 0 the wheel crept from 2100 to 2143 RPM over ~30 s at a fixed power (out of the
+        // +-50 tolerance, so the gate would not open). kI removes that drift [supuesto value]; it only integrates within
+        // I_ZONE_RPM of the target and its term is capped at I_MAX_POWER, so the spin-up from 0 does not wind it up.
+        public static double kI = 0.0003;
+        public static double I_ZONE_RPM = 150.0;
+        public static double I_MAX_POWER = 0.1;
         public static double kD = 0.0;
         public static final double RPM_TOLERANCE = 50.0;          // [inferido] under half the twin's scoring window at 1.0-1.3 m (+-72 to +-108 RPM)
 
@@ -148,8 +153,10 @@ public final class FicBotConstants {
         // 135 deg of stroke; less stroke opens sooner (Kanban 3.4).
         // Measured on the robot, 16-dic (Fic Gate Test + Panels, Joaquin and Tupu): the servo works reversed, 0.25 lets
         // the POLLEN through and 0.37 holds it (0.40 also holds it). 0.12 of travel is ~32 deg [inferido, 270 deg span].
-        public static double CLOSED_POSITION = 0.37;
-        public static double OPEN_POSITION = 0.25;
+        // Re-measured 16-dic afternoon (Joaquin, Panels): the horn moved on the spline after the indexer pushed the balls
+        // against the closed gate, so the same stroke now sits at 0.27 closed / 0.12 open.
+        public static double CLOSED_POSITION = 0.27;
+        public static double OPEN_POSITION = 0.12;
 
         private Gate() {}
     }
