@@ -36,7 +36,7 @@ public final class FicBotConstants {
      */
     public static final class Odometry {
         public static final String LEFT_ENCODER_NAME = "lf";       // CH encoder port 0
-        public static final String RIGHT_ENCODER_NAME = "rf";      // CH encoder port 3
+        public static final String RIGHT_ENCODER_NAME = "shooter2"; // EH encoder port 1 (measured 16-dec: the right pod moves shooter2)
         public static final String STRAFE_ENCODER_NAME = "intake"; // EH encoder port 3
 
         // Pod geometry, inches, Pedro's robot frame (x forward, y left), origin at the centre of the 4 drive wheels.
