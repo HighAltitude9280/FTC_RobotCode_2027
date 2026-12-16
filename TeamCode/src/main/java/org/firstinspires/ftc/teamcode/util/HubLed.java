@@ -9,8 +9,11 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  * hub is in the frame.
  */
 public final class HubLed {
-    /** ARGB colours. */
-    public static final int MARK = 0xFF00FF00, IDLE = 0xFF0000FF;
+    /**
+     * ARGB colours. MARK is magenta, not green: green is the hub's own running colour, so on the 16-dic video a green
+     * MARK could not be told apart from the hub's default.
+     */
+    public static final int MARK = 0xFFFF00FF, IDLE = 0xFF0000FF;
 
     private HubLed() {}
 
