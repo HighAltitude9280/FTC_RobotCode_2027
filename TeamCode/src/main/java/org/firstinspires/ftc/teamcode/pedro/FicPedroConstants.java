@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.algorithm.Foresight;
+import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
@@ -13,15 +14,19 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 
 /**
  * Pedro for the Fic Bot: three dead-wheel pods on the motor ports of {@link FicBotConstants.Odometry} and the mecanum
- * of {@link FicBotConstants.Drivetrain}. The path follower gains are the v1 robot's ({@link Constants}) until the Fic
- * is tuned (Kanban 4.3) [supuesto].
+ * of {@link FicBotConstants.Drivetrain}. The path follower gains start as the v1 robot's ({@link Constants}) until the
+ * Fic is tuned (Kanban 4.3) [supuesto]: the "Fic Foresight Tuner" (pedro/Tuning) prints the Fic's, which replace
+ * {@link #foresightConfig} here.
  */
 public class FicPedroConstants {
+    /** The Fic's follower gains. Today the v1 robot's [supuesto]; paste the Fic Foresight Tuner's output here (4.3). */
+    public static ForesightConfig foresightConfig = Constants.foresightConfig;
+
     public static Follower create(HardwareMap h) {
         return new Follower(
                 localizer(h),
                 new Mecanum(h, drivetrainConfig),
-                new Foresight(Constants.foresightConfig)
+                new Foresight(foresightConfig)
         );
     }
 

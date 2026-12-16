@@ -21,8 +21,19 @@ public class ThreeWheelTuner extends Procedure {
     private static String rightEncoderName = "feeder";
     private static String strafeEncoderName = "rr";
 
+    // The pods this tuner forces (see run()): the v1 robot's by default, another robot's through the other constructor.
+    private final String left, right, strafe;
+
     public ThreeWheelTuner() {
-        super("Three Wheel Tuner", "Tune three odometry pods");
+        this("Three Wheel Tuner", "lf", "feeder", "rr");
+    }
+
+    /** The same tuner on another robot's pods (the Fic Bot: FicBotConstants.Odometry's encoder names). */
+    public ThreeWheelTuner(String title, String left, String right, String strafe) {
+        super(title, "Tune three odometry pods");
+        this.left = left;
+        this.right = right;
+        this.strafe = strafe;
     }
 
     // CAMBIO: para que ThreeWheelResolution pueda leer el encoder de strafe directamente
@@ -36,16 +47,16 @@ public class ThreeWheelTuner extends Procedure {
                 inputs(
                         "Encoder Setup",
                         "Set the motor ports that the three odometry encoders are plugged into.");
-        Inputs.Field<String> leftEncoder = setup.s("Left Encoder Motor Name").withDefault("lf");
-        Inputs.Field<String> rightEncoder = setup.s("Right Encoder Motor Name").withDefault("feeder");
-        Inputs.Field<String> strafeEncoder = setup.s("Strafe Encoder Motor Name").withDefault("rr");
+        Inputs.Field<String> leftEncoder = setup.s("Left Encoder Motor Name").withDefault(left);
+        Inputs.Field<String> rightEncoder = setup.s("Right Encoder Motor Name").withDefault(right);
+        Inputs.Field<String> strafeEncoder = setup.s("Strafe Encoder Motor Name").withDefault(strafe);
         awaitInputs(setup);
 
         // CAMBIO: nombres forzados. Se ignora lo que llegue de la pantalla
         // (Panels puede recordar valores viejos como "lr").
-        leftEncoderName = "lf";
-        rightEncoderName = "feeder";
-        strafeEncoderName = "rr";
+        leftEncoderName = left;
+        rightEncoderName = right;
+        strafeEncoderName = strafe;
 
         Inputs resolution =
                 inputs(

@@ -51,7 +51,16 @@ public class Tests extends Procedure {
             Function<HardwareMap, Drivetrain> drivetrainFunction,
             Function<HardwareMap, Localizer> localizerFunction,
             Supplier<Algorithm> algorithmSupplier) {
-        super("Tests", "A procedure for testing the Follower.");
+        this("Tests", drivetrainFunction, localizerFunction, algorithmSupplier);
+    }
+
+    /** The same tests under another name, for another robot (the Fic Bot). */
+    public Tests(
+            String title,
+            Function<HardwareMap, Drivetrain> drivetrainFunction,
+            Function<HardwareMap, Localizer> localizerFunction,
+            Supplier<Algorithm> algorithmSupplier) {
+        super(title, "A procedure for testing the Follower.");
         this.drivetrainFunction = drivetrainFunction;
         this.localizerFunction = localizerFunction;
         this.algorithmSupplier = algorithmSupplier;

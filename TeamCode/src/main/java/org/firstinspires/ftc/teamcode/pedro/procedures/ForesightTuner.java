@@ -26,7 +26,15 @@ public class ForesightTuner extends Procedure {
     public ForesightTuner(
             Function<HardwareMap, Localizer> localizerFunction,
             Function<HardwareMap, Drivetrain> drivetrainFunction) {
-        super("Foresight Tuner", "A procedure for tuning the Foresight Algorithm.");
+        this("Foresight Tuner", localizerFunction, drivetrainFunction);
+    }
+
+    /** The same tuner under another name, for another robot's localizer and drivetrain (the Fic Bot's). */
+    public ForesightTuner(
+            String title,
+            Function<HardwareMap, Localizer> localizerFunction,
+            Function<HardwareMap, Drivetrain> drivetrainFunction) {
+        super(title, "A procedure for tuning the Foresight Algorithm.");
         this.localizerFunction = localizerFunction;
         this.drivetrainFunction = drivetrainFunction;
     }
