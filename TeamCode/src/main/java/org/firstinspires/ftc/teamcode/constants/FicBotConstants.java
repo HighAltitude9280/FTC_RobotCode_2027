@@ -155,8 +155,10 @@ public final class FicBotConstants {
         // the POLLEN through and 0.37 holds it (0.40 also holds it). 0.12 of travel is ~32 deg [inferido, 270 deg span].
         // Re-measured 16-dic afternoon (Joaquin, Panels): the horn moved on the spline after the indexer pushed the balls
         // against the closed gate, so the same stroke now sits at 0.27 closed / 0.12 open.
-        public static double CLOSED_POSITION = 0.27;
-        public static double OPEN_POSITION = 0.12;
+        // Third measurement, 16-dic (Panels): the POLLEN pushes the gate when the indexer stacks them against it, which
+        // is what kept moving it; now 0.15 closed / 0.0 open (0.0 is the end of the range: no margin left to open more).
+        public static double CLOSED_POSITION = 0.15;
+        public static double OPEN_POSITION = 0.0;
 
         private Gate() {}
     }
