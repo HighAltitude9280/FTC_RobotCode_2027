@@ -39,11 +39,14 @@ public final class FicBotConstants {
         public static final String RIGHT_ENCODER_NAME = "rf";      // CH encoder port 3
         public static final String STRAFE_ENCODER_NAME = "intake"; // EH encoder port 3
 
-        // Pod geometry, inches, Pedro's robot frame (x forward, y left). [supuesto] the v1 robot's tuned offsets until
-        // Fic gives the pods' positions; the team knowledge base's hardware.json carries the same numbers for the twin.
-        public static final double LEFT_POD_Y_IN = 6.4916;
-        public static final double RIGHT_POD_Y_IN = -7.4787;
-        public static final double STRAFE_POD_X_IN = 0.0;
+        // Pod geometry, inches, Pedro's robot frame (x forward, y left), origin at the centre of the 4 drive wheels.
+        // [inferido] 16-dic: the pods are not in Fic's CAD; placed with goBILDA's official pod STEP (3110-0001-0002)
+        // on Fic's 16-dic chassis and Joaquin's photos. Side pods: block screwed by its side face to the front column of
+        // Fic's 32 x 32 holes in each Interno2 plate (block 149..192 mm out, wheel at its middle: 170.5 mm). Strafe pod:
+        // block on the rear face of the rear U-channel, wheel 170.5 mm behind the centre. Pedro's tuner refines them.
+        public static final double LEFT_POD_Y_IN = 6.713;
+        public static final double RIGHT_POD_Y_IN = -6.713;
+        public static final double STRAFE_POD_X_IN = -6.711;
         public static final double POD_WHEEL_DIAMETER_MM = 32.0;   // [inferido] v1's tuned 0.0020 in/tick at 2000 counts
         public static final double POD_COUNTS_PER_REV = 2000.0;    // [supuesto] goBILDA odometry pod
         /** Ideal pods: inches per count, the same for forward, strafe and (Pedro's convention) turn. */
