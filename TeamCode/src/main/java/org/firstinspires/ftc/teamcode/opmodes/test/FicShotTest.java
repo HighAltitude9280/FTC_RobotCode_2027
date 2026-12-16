@@ -136,7 +136,7 @@ public class FicShotTest extends LinearOpMode {
     }
 
     /** The values Panels can change, as they are at this instant (kept in the gate-order row of the log). */
-    private static String liveParams() {
+    public static String liveParams() {
         return String.format(Locale.US, "kS=%.5f;kV=%.7f;kP=%.6f;kI=%.6f;kD=%.6f;gate_open=%.3f;gate_closed=%.3f;"
                         + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f",
                 FicBotConstants.Shooter.kS, FicBotConstants.Shooter.kV, FicBotConstants.Shooter.kP,
