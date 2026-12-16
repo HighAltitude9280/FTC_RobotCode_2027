@@ -37,7 +37,7 @@ public final class FicBotConstants {
     public static final class Odometry {
         public static final String LEFT_ENCODER_NAME = "lf";       // CH encoder port 0 (Barrera config)
         public static final String RIGHT_ENCODER_NAME = "shooter2"; // EH encoder port 3 (Barrera config; measured 16-dec)
-        public static final String STRAFE_ENCODER_NAME = "intake"; // CH encoder port 2 (Barrera config)
+        public static final String STRAFE_ENCODER_NAME = "odoStrafe"; // CH encoder port 3: a name with no motor in the Barrera config
 
         // Pod geometry, inches, Pedro's robot frame (x forward, y left), origin at the centre of the 4 drive wheels.
         // [inferido] 16-dic: the pods are not in Fic's CAD; placed with goBILDA's official pod STEP (3110-0001-0002)

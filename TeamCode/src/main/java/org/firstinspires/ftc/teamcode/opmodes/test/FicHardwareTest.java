@@ -33,7 +33,7 @@ public class FicHardwareTest extends LinearOpMode {
                 FicBotConstants.Drivetrain.FRONT_LEFT_NAME, FicBotConstants.Drivetrain.BACK_LEFT_NAME,
                 FicBotConstants.Drivetrain.BACK_RIGHT_NAME, FicBotConstants.Drivetrain.FRONT_RIGHT_NAME,
                 FicBotConstants.Shooter.LEADER_NAME, FicBotConstants.Shooter.FOLLOWER_NAME,
-                FicBotConstants.IntakeIndexer.MOTOR_NAME};
+                FicBotConstants.IntakeIndexer.MOTOR_NAME, FicBotConstants.Odometry.STRAFE_ENCODER_NAME};
         DcMotorEx[] encoders = new DcMotorEx[encoderNames.length];
         for (int i = 0; i < encoders.length; i++) encoders[i] = hardwareMap.get(DcMotorEx.class, encoderNames[i]);
         hardwareMap.voltageSensor.get(VOLTAGE_SENSOR);

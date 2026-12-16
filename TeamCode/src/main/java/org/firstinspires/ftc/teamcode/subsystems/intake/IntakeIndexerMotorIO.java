@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 
 /**
  * Fic Bot intake and indexer: one 312 rpm motor drives both (48T pulley, both stages out at 15T). Power control only;
- * the encoder port of this motor carries the odometry strafe pod, so this class never touches the run mode.
+ * its encoder port is not used (the strafe pod reads CH port 3, odoStrafe); this class never touches the run mode.
  */
 public class IntakeIndexerMotorIO implements IntakeIO {
     private final DcMotorEx motor;
