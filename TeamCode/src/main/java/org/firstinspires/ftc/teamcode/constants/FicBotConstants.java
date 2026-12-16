@@ -73,7 +73,9 @@ public final class FicBotConstants {
 
         // Software loop: power = (kS + kV * target + kP * error + kI * integral + kD * dError/dt) * 12 V / battery.
         public static double kS = 0.0;           // [supuesto] the catalog free speed already includes the motor's friction; 4.4 tunes it
-        public static double kV = 1.0 / 6000.0;  // catalog: 6000 rpm free at 12 V, geared 1:1, so power = RPM / 6000; 4.4 tunes it
+        // Measured on the robot, 16-dic (Fic Shooter Hold Test, fresh battery): 0.548 power at 12 V holds 1757 rpm, so
+        // kV = 0.548 / 1757 = 0.00031 (the catalog's 1/6000 left the wheel 333 rpm short with kI = 0).
+        public static double kV = 0.00031;
         public static double kP = 0.0006;        // [supuesto]
         public static double kI = 0.0;
         public static double kD = 0.0;
