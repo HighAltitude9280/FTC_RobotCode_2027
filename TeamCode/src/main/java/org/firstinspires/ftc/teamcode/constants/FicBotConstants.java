@@ -54,7 +54,7 @@ public final class FicBotConstants {
         public static final double POD_INCHES_PER_COUNT = Math.PI * POD_WHEEL_DIAMETER_MM / 25.4 / POD_COUNTS_PER_REV;
         // Directions [supuesto]; Pedro's ThreeWheelTuner sets them on the robot.
         public static final double LEFT_ENCODER_DIRECTION = 1.0;    // Encoder.FORWARD
-        public static final double RIGHT_ENCODER_DIRECTION = -1.0;  // Encoder.REVERSE
+        public static final double RIGHT_ENCODER_DIRECTION = 1.0;   // Encoder.FORWARD, measured 16-dec on shooter2 port (3-turn spin log 174512)
         public static final double STRAFE_ENCODER_DIRECTION = -1.0; // Encoder.REVERSE
 
         private Odometry() {}
