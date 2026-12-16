@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.commands.fic;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
@@ -40,6 +41,7 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * Numbers marked [twin] come from the team's simulator (a sim study of 4-ball bursts: 2030 rpm from
  * ~1.0-1.1 m) and are calibrated on the robot (Kanban 4.4). The burst timing is the AUTOs' (FicThreeTipAuto).
  */
+@Configurable   // Panels (16-dic): RPM, SETTLE_S, FEED_S and PREFEED_POWER tuned live on the robot (Kanban 3.4)
 public class FicAutoShoot {
     public enum State { IDLE, ALIGN, SPINUP, FEED, DONE, CANCELLED }
 
@@ -87,11 +89,16 @@ public class FicAutoShoot {
     /** Gate open and intake in [twin: the 4th ball leaves 1.04 s after the open command (servo 0.28 s + 3 x 0.252 s);
      *  1.0 s closed the gate 0.04 s before it; 1.3 s leaves ~0.26 s of margin]. */
     public static double FEED_S = 1.3;
+    /** Kanban 3.4 lever (16-dic), off by default: indexer power during SPINUP, so the balls already press on the closed
+     *  gate when it opens. 0 = off (the indexer starts with the gate). Only on the robot, and only once the gate closes
+     *  reliably: it loads the gate servo. The twin feeds through the gate on a timer, so it cannot show the gain. */
+    public static double PREFEED_POWER = 0.0;
 
     private final FicBotContainer robot;
     private final int[] tagsA, tagsB;
     private final ElapsedTime clock = new ElapsedTime();
     private State state = State.IDLE;
+    private boolean prefeeding = false;
     private double stepStart, alignedSince = -1, settledSince = -1;
     private int[] target;
     private double lastErr = Double.NaN;
@@ -183,6 +190,10 @@ public class FicAutoShoot {
                 align();
                 break;
             case SPINUP:
+                if (PREFEED_POWER > 0.0 && !prefeeding) {
+                    robot.hardware.intakeIndexer.setIntakeMotorPower(PREFEED_POWER);
+                    prefeeding = true;
+                }
                 if (robot.shooter.isAtTargetRPM()) {
                     if (settledSince < 0) settledSince = clock.seconds();
                 } else settledSince = -1;
@@ -285,6 +296,7 @@ public class FicAutoShoot {
     }
 
     private void to(State s) {
+        prefeeding = false;
         state = s;
         stepStart = clock.seconds();
         alignedSince = -1;

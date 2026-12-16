@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.constants;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
@@ -59,6 +60,7 @@ public final class FicBotConstants {
      * Flywheel: two 6000 rpm motors geared to each other, 24T to 24T belt to the 4" flywheel (1:1).
      * One encoder (the leader's) and one software velocity loop; both motors get the same power.
      */
+    @Configurable   // Panels: kS, kV, kP, kI, kD tuned live on the robot (Kanban 4.4); the shooter reads them every loop
     public static final class Shooter {
         public static final String LEADER_NAME = "shooter1";    // EH motor 0, encoder read
         public static final String FOLLOWER_NAME = "shooter2"; // EH motor 1, encoder unused
@@ -135,10 +137,15 @@ public final class FicBotConstants {
     }
 
     /** Servo gate before the shooter: closed holds the 4 balls, open lets them into the flywheel. */
+    @Configurable   // Panels: both positions tuned live on the robot (16-dic: it opened but did not close; shortest stroke)
     public static final class Gate {
         public static final String SERVO_NAME = "gate";            // CH servo 0
-        public static final double CLOSED_POSITION = 0.0;          // [supuesto]
-        public static final double OPEN_POSITION = 0.5;            // [supuesto]
+        // Not final, so Panels can change them and ServoGateIO reads the new value on the next open/close.
+        // goBILDA 2000 25-3 Speed (Joaquin, 16-dic): 0.11 s/60 deg at 4.8 V and 300 deg over 500-2500 us (catalog).
+        // With the hub's default 600-2400 us range [inferido] 0..1 is 270 deg, so 0.5 is 135 deg of stroke; less
+        // stroke opens sooner (Kanban 3.4).
+        public static double CLOSED_POSITION = 0.0;                // [supuesto]
+        public static double OPEN_POSITION = 0.5;                  // [supuesto]
 
         private Gate() {}
     }
