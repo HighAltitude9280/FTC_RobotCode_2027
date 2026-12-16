@@ -144,8 +144,10 @@ public final class FicBotConstants {
         // goBILDA 2000 25-3 Speed (Joaquin, 16-dic): 0.11 s/60 deg at 4.8 V and 300 deg of travel (catalog). Over
         // 500-2500 us that is 0.15 deg/us, and the hub's default 600-2400 us makes 0..1 270 deg [inferido], so 0.5 is
         // 135 deg of stroke; less stroke opens sooner (Kanban 3.4).
-        public static double CLOSED_POSITION = 0.0;                // [supuesto]
-        public static double OPEN_POSITION = 0.5;                  // [supuesto]
+        // Measured on the robot, 16-dic (Fic Gate Test + Panels, Joaquin and Tupu): the servo works reversed, 0.25 lets
+        // the POLLEN through and 0.37 holds it (0.40 also holds it). 0.12 of travel is ~32 deg [inferido, 270 deg span].
+        public static double CLOSED_POSITION = 0.37;
+        public static double OPEN_POSITION = 0.25;
 
         private Gate() {}
     }
