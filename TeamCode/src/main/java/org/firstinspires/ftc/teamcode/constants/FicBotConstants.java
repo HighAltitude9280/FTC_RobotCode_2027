@@ -43,10 +43,11 @@ public final class FicBotConstants {
         // [inferido] 16-dic: the pods are not in Fic's CAD; placed with goBILDA's official pod STEP (3110-0001-0002)
         // on Fic's 16-dic chassis and Joaquin's photos. Side pods: block screwed by its side face to the front column of
         // Fic's 32 x 32 holes in each Interno2 plate (block 149..192 mm out, wheel at its middle: 170.5 mm). Strafe pod:
-        // block on the rear face of the rear U-channel, wheel 170.5 mm behind the centre. Pedro's tuner refines them.
+        // block on the flat (front) face of the rear U-channel, on the 2 holes Joaquin marked, reaching 43 mm toward
+        // the centre: wheel 79.5 mm behind the centre. Pedro's tuner refines them.
         public static final double LEFT_POD_Y_IN = 6.713;
         public static final double RIGHT_POD_Y_IN = -6.713;
-        public static final double STRAFE_POD_X_IN = -6.711;
+        public static final double STRAFE_POD_X_IN = -3.128;
         public static final double POD_WHEEL_DIAMETER_MM = 32.0;   // [inferido] v1's tuned 0.0020 in/tick at 2000 counts
         public static final double POD_COUNTS_PER_REV = 2000.0;    // [supuesto] goBILDA odometry pod
         /** Ideal pods: inches per count, the same for forward, strafe and (Pedro's convention) turn. */
