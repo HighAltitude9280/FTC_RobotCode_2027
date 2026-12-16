@@ -16,8 +16,38 @@ apply plugin: 'com.android.application'
 apply from: '../build.common.gradle'
 apply from: '../build.dependencies.gradle'
 
+// Traceability (16-dic): the commit this APK is built from, with "-dirty" when the working tree has changes (untracked
+// files included, since they are compiled in too), or "unknown" without git. The Fic test OpModes write it at the top
+// of every run log (util/RunLog.buildCommit()), so each log says which code made it.
+def gitCommit = { ->
+    try {
+        def sha = providers.exec {
+            commandLine 'git', 'rev-parse', '--short', 'HEAD'
+            workingDir projectDir
+            ignoreExitValue true
+        }.standardOutput.asText.get().trim()
+        if (!sha) return 'unknown'
+        def dirty = providers.exec {
+            commandLine 'git', 'status', '--porcelain'
+            workingDir projectDir
+            ignoreExitValue true
+        }.standardOutput.asText.get().trim()
+        return dirty ? sha + '-dirty' : sha
+    } catch (Exception ignored) {
+        return 'unknown'
+    }
+}
+
 android {
     namespace = 'org.firstinspires.ftc.teamcode'
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    defaultConfig {
+        buildConfigField 'String', 'GIT_COMMIT', "\"${gitCommit()}\""
+    }
 
     packagingOptions {
         jniLibs.useLegacyPackaging true

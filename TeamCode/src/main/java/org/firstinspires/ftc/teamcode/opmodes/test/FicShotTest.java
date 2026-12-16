@@ -4,31 +4,52 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
+import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.util.HubLed;
+import org.firstinspires.ftc.teamcode.util.RunLog;
+
+import java.util.Locale;
 
 /**
  * Fic Bot burst test: the robot stays where it was placed (aimed at the raised CELL), the flywheel runs at a target
- * RPM the driver sets, and A fires one burst exactly as the AUTOs do (wait for the RPM to settle, open the gate and
- * feed for {@link #FEED_S}, close). Used to measure the burst on the robot (Kanban 4.4) and in the twin (3.8).
+ * RPM the driver sets, and A fires one burst with AutoShoot's own timing and feed ({@link FicAutoShoot#SETTLE_S},
+ * {@link FicAutoShoot#FEED_S}, {@link FicAutoShoot#PREFEED_POWER}): wait for the RPM to settle, open the gate and
+ * feed, close. Used to time the burst on the robot (Kanban 3.4 and 4.4: under 1 s from the gate order to the 4th
+ * ball) and in the twin.
  *
- * Gamepad 1 after START: dpad up/down = target RPM +-{@link #STEP_RPM}; right/left bumper = +-{@link #BIG_STEP_RPM};
+ * <p>Gamepad 1 after START: dpad up/down = target RPM +-{@link #STEP_RPM}; right/left bumper = +-{@link #BIG_STEP_RPM};
  * A = burst; B = flywheel off.
+ *
+ * <p>Traceability: every loop goes to a {@link RunLog} (its file name is on the telemetry; one file per run, with the
+ * APK's commit and every gain and gate position in its header, and a "burst" event row with the live values at each
+ * gate order). The hubs' LEDs turn {@link HubLed#MARK} at the gate order, to line the video up with the log.
  */
 @TeleOp(name = "Fic Shot Test", group = "Fic")
 public class FicShotTest extends LinearOpMode {
     public static final double DEFAULT_RPM = 2000.0;
     public static final double STEP_RPM = 10.0, BIG_STEP_RPM = 100.0;
-    /** Same burst timing as the AUTOs (FicThreeTipAuto): settle on speed, then feed. */
-    public static final double SETTLE_S = 0.15, SPINUP_MAX_S = 3.0, FEED_S = 1.0;
+    /** Give up waiting for the RPM after this and do not fire (the burst is only timed from a settled flywheel). */
+    public static final double SPINUP_MAX_S = 3.0;
+
+    private FicBotContainer robot;
+    private RunLog log;
+    private final ElapsedTime clock = new ElapsedTime();
+    private double intakePower = 0.0;
+    private int bursts = 0;
 
     @Override
     public void runOpMode() {
-        FicBotContainer robot = new FicBotContainer(hardwareMap);
+        robot = new FicBotContainer(hardwareMap);
+        log = RunLog.open("FicShotTest", "event", "state", "burst", "target_rpm", "rpm", "enc_pos", "power",
+                "volts", "gate_open", "intake_power");
+        header();
+        HubLed.set(hardwareMap, HubLed.IDLE);
         telemetry.addLine("Fic Shot Test: dpad +-10 rpm, bumpers +-100, A burst, B flywheel off");
+        telemetry.addData("log", log.fileName());
         telemetry.update();
         double rpm = DEFAULT_RPM;
-        int bursts = 0;
-        ElapsedTime clock = new ElapsedTime();
         try {
             waitForStart();
             clock.reset();
@@ -48,45 +69,98 @@ public class FicShotTest extends LinearOpMode {
                 if (b && !lastB) robot.shooter.stop();
                 if (a && !lastA) {
                     robot.shooter.setTargetRPM(rpm);
-                    burst(robot, clock, ++bursts);
+                    burst(++bursts);
                 }
                 lastUp = up; lastDown = down; lastRb = rb; lastLb = lb; lastA = a; lastB = b;
-                show(robot, clock, rpm, bursts, "idle");
+                record("", "idle");
+                show(robot.shooter.getTargetRPM(), "idle");
             }
         } finally {
             robot.stopAll();
+            HubLed.set(hardwareMap, HubLed.IDLE);
+            log.close();
         }
     }
 
-    private void burst(FicBotContainer robot, ElapsedTime clock, int n) {
+    private void burst(int n) {
         ElapsedTime w = new ElapsedTime();
         double settled = -1;
+        boolean ready = false;
+        if (FicAutoShoot.PREFEED_POWER > 0.0) setIntake(FicAutoShoot.PREFEED_POWER);   // Kanban 3.4 lever, off by default
         while (opModeIsActive() && w.seconds() < SPINUP_MAX_S) {
             robot.periodic();
             if (robot.shooter.isAtTargetRPM()) {
                 if (settled < 0) settled = w.seconds();
-                if (w.seconds() - settled >= SETTLE_S) break;
+                if (w.seconds() - settled >= FicAutoShoot.SETTLE_S) { ready = true; break; }
             } else settled = -1;
-            show(robot, clock, robot.shooter.getTargetRPM(), n - 1, "spin-up");
+            record("", "spinup");
+            show(robot.shooter.getTargetRPM(), "spin-up");
+        }
+        if (!ready) {                                   // never time a burst from a flywheel that is not on speed
+            setIntake(0.0);
+            record("spinup_timeout", "spinup");
+            telemetry.addData("burst", "%d NOT fired: rpm %.0f never settled at %.0f", n,
+                    robot.shooter.getCurrentRPM(), robot.shooter.getTargetRPM());
+            log.flush();
+            return;
         }
         telemetry.addData("burst", "%d open at t=%.2f rpm=%.0f", n, clock.seconds(), robot.shooter.getCurrentRPM());
         robot.gate.open();
         robot.intake.intakeIn();
+        intakePower = FicBotConstants.IntakeIndexer.IN_POWER;
+        HubLed.set(hardwareMap, HubLed.MARK);
+        record("gate_open " + liveParams(), "feed");
         ElapsedTime f = new ElapsedTime();
-        while (opModeIsActive() && f.seconds() < FEED_S) {
+        while (opModeIsActive() && f.seconds() < FicAutoShoot.FEED_S) {
             robot.periodic();
-            show(robot, clock, robot.shooter.getTargetRPM(), n, "feed");
+            record("", "feed");
+            show(robot.shooter.getTargetRPM(), "feed");
         }
         robot.gate.close();
         robot.intake.stop();
+        intakePower = 0.0;
+        HubLed.set(hardwareMap, HubLed.IDLE);
+        record("gate_close", "idle");
+        log.flush();                                    // the robot is idle now: a few ms of file writing cost nothing
     }
 
-    private void show(FicBotContainer robot, ElapsedTime clock, double target, int bursts, String state) {
+    private void setIntake(double power) {
+        robot.hardware.intakeIndexer.setIntakeMotorPower(power);
+        intakePower = power;
+    }
+
+    private void record(String event, String state) {
+        log.row(event, state, bursts, robot.shooter.getTargetRPM(), robot.shooter.getCurrentRPM(),
+                robot.hardware.shooter.getLeaderPosition(), robot.hardware.shooter.getAppliedPower(),
+                robot.hardware.shooter.getBatteryVolts(), robot.gate.isOpen() ? 1 : 0, intakePower);
+    }
+
+    /** The values Panels can change, as they are at this instant (kept in the gate-order row of the log). */
+    private static String liveParams() {
+        return String.format(Locale.US, "kS=%.5f;kV=%.7f;kP=%.6f;kI=%.6f;kD=%.6f;gate_open=%.3f;gate_closed=%.3f;"
+                        + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f",
+                FicBotConstants.Shooter.kS, FicBotConstants.Shooter.kV, FicBotConstants.Shooter.kP,
+                FicBotConstants.Shooter.kI, FicBotConstants.Shooter.kD, FicBotConstants.Gate.OPEN_POSITION,
+                FicBotConstants.Gate.CLOSED_POSITION, FicAutoShoot.SETTLE_S, FicAutoShoot.FEED_S,
+                FicAutoShoot.PREFEED_POWER);
+    }
+
+    private void header() {
+        log.header("params_at_start", liveParams())
+                .header("rpm_tolerance", FicBotConstants.Shooter.RPM_TOLERANCE)
+                .header("leader", FicBotConstants.Shooter.LEADER_NAME + ":" + FicBotConstants.Shooter.LEADER_DIRECTION)
+                .header("follower", FicBotConstants.Shooter.FOLLOWER_NAME + ":" + FicBotConstants.Shooter.FOLLOWER_DIRECTION)
+                .header("intake_in_power", FicBotConstants.IntakeIndexer.IN_POWER)
+                .header("default_rpm", DEFAULT_RPM);
+    }
+
+    private void show(double target, String state) {
         telemetry.addData("state", state);
         telemetry.addData("t", "%.2f", clock.seconds());
         telemetry.addData("target rpm", "%.0f", target);
         telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
         telemetry.addData("bursts", "%d", bursts);
+        telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
         telemetry.update();
     }
 }

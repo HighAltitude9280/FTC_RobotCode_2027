@@ -30,6 +30,7 @@ public class TwinMotorShooterIO implements ShooterIO {
     private double lastError = 0.0;
     private long lastNanos = 0L;
     private double lastPower = 0.0;
+    private double lastVolts = 0.0;
 
     public TwinMotorShooterIO(HardwareMap hardwareMap, String leaderName, String followerName) {
         leader = hardwareMap.get(DcMotorEx.class, leaderName);
@@ -73,6 +74,7 @@ public class TwinMotorShooterIO implements ShooterIO {
 
         double power = FicBotConstants.Shooter.kS + kV * targetRPM + kP * error + kI * integral + kD * derivative;
         double volts = battery.getVoltage();
+        lastVolts = volts;
         if (volts > 1.0) power *= FicBotConstants.Shooter.NOMINAL_VOLTAGE / volts;
         apply(Math.max(0.0, Math.min(1.0, power)));   // never drives the flywheel backwards
     }
@@ -101,5 +103,15 @@ public class TwinMotorShooterIO implements ShooterIO {
     /** Last power sent to both motors (telemetry). */
     public double getAppliedPower() {
         return lastPower;
+    }
+
+    /** Battery voltage read by the last loop that ran the flywheel (0 before the first one); for the run log. */
+    public double getBatteryVolts() {
+        return lastVolts;
+    }
+
+    /** Raw count of the leader's encoder (28 per motor turn); for the run log, which times the burst from it. */
+    public int getLeaderPosition() {
+        return leader.getCurrentPosition();
     }
 }
