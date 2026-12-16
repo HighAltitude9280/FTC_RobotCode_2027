@@ -141,9 +141,9 @@ public final class FicBotConstants {
     public static final class Gate {
         public static final String SERVO_NAME = "gate";            // CH servo 0
         // Not final, so Panels can change them and ServoGateIO reads the new value on the next open/close.
-        // goBILDA 2000 25-3 Speed (Joaquin, 16-dic): 0.11 s/60 deg at 4.8 V and 300 deg over 500-2500 us (catalog).
-        // With the hub's default 600-2400 us range [inferido] 0..1 is 270 deg, so 0.5 is 135 deg of stroke; less
-        // stroke opens sooner (Kanban 3.4).
+        // goBILDA 2000 25-3 Speed (Joaquin, 16-dic): 0.11 s/60 deg at 4.8 V and 300 deg of travel (catalog). Over
+        // 500-2500 us that is 0.15 deg/us, and the hub's default 600-2400 us makes 0..1 270 deg [inferido], so 0.5 is
+        // 135 deg of stroke; less stroke opens sooner (Kanban 3.4).
         public static double CLOSED_POSITION = 0.0;                // [supuesto]
         public static double OPEN_POSITION = 0.5;                  // [supuesto]
 
