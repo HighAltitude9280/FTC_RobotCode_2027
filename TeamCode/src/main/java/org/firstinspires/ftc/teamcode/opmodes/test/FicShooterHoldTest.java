@@ -3,8 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes.test;
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
@@ -20,8 +18,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * itself once the wheel is on speed. Checks that the robot still shoots as before and that "at 2090 RPM the gate
  * opens" works on the robot.
  *
- * <p>Init: dpad left/right picks shooter2's direction (the code's, or the opposite) in case the two geared motors
- * fight; the telemetry says which one is in use. After START, gamepad 1:
+ * <p>Motor directions: FicBotConstants, as Tupu checked them on the robot (16-dic). After START, gamepad 1:
  * <ul>
  *   <li>sticks: drive (robot centric, {@link #DRIVE_SCALE});</li>
  *   <li>right trigger held: shoot. Waits until the RPM is within tolerance for {@link FicAutoShoot#SETTLE_S}, then
@@ -30,7 +27,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *   <li>A: flywheel on/off (on at START); dpad up/down: target RPM +-10; B: everything off.</li>
  * </ul>
  * If the wheel stays under half its target at full power for {@link #FIGHT_S}, the flywheel is cut and the
- * telemetry says so (the motors are probably fighting: change shooter2's direction in init).
+ * telemetry says so.
  *
  * <p>Traceability: a {@link RunLog} per run (APK commit and live gains in the header), a "gate_open" row with the live
  * values at every opening, and the hubs' LEDs at {@link HubLed#MARK} while the gate is open.
@@ -42,7 +39,7 @@ public class FicShooterHoldTest extends LinearOpMode {
     public static double HOLD_RPM = FicOperatorProfile.NEAR_RPM;
     public static double DRIVE_SCALE = 0.65;                 // as the manual test
     public static final double STEP_RPM = 10.0;
-    /** Full power for this long with the wheel under half its target: the motors are fighting, cut them. */
+    /** Full power for this long with the wheel under half its target: something is wrong, cut the flywheel. */
     public static final double FIGHT_S = 1.5;
 
     private enum Shot { OFF, WAITING, OPEN }
@@ -55,34 +52,24 @@ public class FicShooterHoldTest extends LinearOpMode {
     private boolean shooterOn = true, fighting = false, manualGate = false, ledMark = false;
     private int openings = 0;
     private Shot shot = Shot.OFF;
-    private DcMotorSimple.Direction followerDirection = FicBotConstants.Shooter.FOLLOWER_DIRECTION;
 
     @Override
     public void runOpMode() {
         robot = new FicBotContainer(hardwareMap);
-        DcMotorEx follower = hardwareMap.get(DcMotorEx.class, FicBotConstants.Shooter.FOLLOWER_NAME);
         log = RunLog.open("FicShooterHoldTest", "event", "shot", "openings", "target_rpm", "rpm", "enc_pos", "power",
                 "volts", "gate_open", "intake_power");
         HubLed.set(hardwareMap, HubLed.IDLE);
 
-        boolean lastLeft = false, lastRight = false;
-        while (!isStarted() && !isStopRequested()) {
-            if (gamepad1.dpad_left && !lastLeft) followerDirection = DcMotorSimple.Direction.FORWARD;
-            if (gamepad1.dpad_right && !lastRight) followerDirection = DcMotorSimple.Direction.REVERSE;
-            lastLeft = gamepad1.dpad_left; lastRight = gamepad1.dpad_right;
-            telemetry.addLine("Fic Shooter Hold Test: RT dispara (abre sola al llegar a la rpm)");
-            telemetry.addData("shooter2", "%s%s  (dpad izq = FORWARD, der = REVERSE)", followerDirection,
-                    followerDirection == FicBotConstants.Shooter.FOLLOWER_DIRECTION ? " = codigo" : " != codigo");
-            telemetry.addData("rpm objetivo", "%.0f", HOLD_RPM);
-            telemetry.addData("log", log.fileName());
-            telemetry.update();
-        }
-        follower.setDirection(followerDirection);
+        telemetry.addLine("Fic Shooter Hold Test: RT dispara (abre sola al llegar a la rpm)");
+        telemetry.addData("rpm objetivo", "%.0f", HOLD_RPM);
+        telemetry.addData("log", log.fileName());
+        telemetry.update();
+        waitForStart();
         log.header("params_at_start", FicShotTest.liveParams())
                 .header("hold_rpm", HOLD_RPM)
                 .header("rpm_tolerance", FicBotConstants.Shooter.RPM_TOLERANCE)
                 .header("leader", FicBotConstants.Shooter.LEADER_NAME + ":" + FicBotConstants.Shooter.LEADER_DIRECTION)
-                .header("follower", FicBotConstants.Shooter.FOLLOWER_NAME + ":" + followerDirection);
+                .header("follower", FicBotConstants.Shooter.FOLLOWER_NAME + ":" + FicBotConstants.Shooter.FOLLOWER_DIRECTION);
         if (isStopRequested()) { log.close(); return; }
 
         clock.reset();
@@ -178,7 +165,7 @@ public class FicShooterHoldTest extends LinearOpMode {
     }
 
     private void show(double now, double rpm, boolean inRange) {
-        String state = fighting ? "SHOOTER CORTADO: los motores pelean, cambia shooter2 en init"
+        String state = fighting ? "SHOOTER CORTADO: a toda potencia no pasa de la mitad de la rpm"
                 : robot.shooter.getTargetRPM() <= 0 ? "SHOOTER APAGADO (A lo prende)"
                 : shot == Shot.OPEN ? String.format("TIRANDO: compuerta abierta hace %.2f s", now - openedAt)
                 : shot == Shot.WAITING ? "ESPERANDO RPM para abrir"
@@ -192,7 +179,6 @@ public class FicShooterHoldTest extends LinearOpMode {
         telemetry.addData("compuerta", robot.gate.isOpen() ? (manualGate ? "ABIERTA (a mano)" : "ABIERTA") : "cerrada");
         telemetry.addData("intake", "%.2f", intakePower);
         telemetry.addData("tiros", "%d  (ultimo: compuerta abierta %.2f s)", openings, lastShotS);
-        telemetry.addData("shooter2", followerDirection.toString());
         telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
         telemetry.update();
     }

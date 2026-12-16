@@ -65,7 +65,7 @@ public final class FicBotConstants {
         public static final String LEADER_NAME = "shooter1";    // EH motor 0, encoder read
         public static final String FOLLOWER_NAME = "shooter2"; // EH motor 1, encoder unused
         public static final DcMotorSimple.Direction LEADER_DIRECTION = DcMotorSimple.Direction.FORWARD;     // [supuesto]
-        public static final DcMotorSimple.Direction FOLLOWER_DIRECTION = DcMotorSimple.Direction.REVERSE;   // [supuesto] geared: they turn opposite
+        public static final DcMotorSimple.Direction FOLLOWER_DIRECTION = DcMotorSimple.Direction.FORWARD;   // Tupu checked on the robot, 16-dic (manual test)
         public static final double TICKS_PER_REV = 28.0;           // goBILDA 5203 6000 rpm, encoder at the motor
         public static final double MOTOR_TO_FLYWHEEL = 1.0;        // 24T:24T (Joaquin 2026-12-09)
         public static final double FREE_RPM = 6000.0;
