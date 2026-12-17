@@ -88,7 +88,7 @@ public class FicAutoShoot {
     public static double ALIGNED_S = 0.1, SETTLE_S = 0.15;
     /** Gate open and intake in [twin: the 4th ball leaves 1.04 s after the open command (servo 0.28 s + 3 x 0.252 s);
      *  1.0 s closed the gate 0.04 s before it; 1.3 s leaves ~0.26 s of margin]. */
-    public static double FEED_S = 1.3;
+    public static double FEED_S = 1.4;   // 17-dec robot (Panels): with pacing it is the indexer's push time, only a fallback
     /** Kanban 3.4 lever (16-dic), off by default: indexer power during SPINUP, so the balls already press on the closed
      *  gate when it opens. 0 = off (the indexer starts with the gate). Only on the robot, and only once the gate closes
      *  reliably: it loads the gate servo. The twin feeds through the gate on a timer, so it cannot show the gain. */

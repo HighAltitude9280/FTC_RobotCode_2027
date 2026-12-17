@@ -205,8 +205,9 @@ public final class FicBotConstants {
         // is what kept moving it; now 0.15 closed / 0.0 open (0.0 is the end of the range: no margin left to open more).
         // Fifth measurement, 17-dec afternoon (Panels, Joaquin and Tupu): 0.3 closed / 0.15 open, after 0.6 / 0.43 the
         // same afternoon (the servo still works reversed: open is the lower position).
-        public static double CLOSED_POSITION = 0.3;
-        public static double OPEN_POSITION = 0.15;
+        // Sixth measurement, 17-dec ~16:30 (Panels, Joaquin and Tupu): 0.55 closed / 0.37 open.
+        public static double CLOSED_POSITION = 0.55;
+        public static double OPEN_POSITION = 0.37;
 
         private Gate() {}
     }
