@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -10,40 +11,52 @@ import java.util.Arrays;
 
 /**
  * Fic Bot subsystem check: builds {@link FicBotContainer} at init and drives each subsystem from gamepad 1.
- * A = gate, LB = scoop, Y = shooter on/off at {@link #TEST_RPM}, hold RB = intake in, hold B = intake out.
+ * Sticks = drive robot-centric (times DRIVE_SCALE), A = gate, LB = scoop, Y = shooter on/off at TEST_RPM,
+ * hold RB = intake in (INTAKE_IN_POWER), hold B = intake out (INTAKE_OUT_POWER).
+ * Every speed is tuned live from Panels (16-dec, Tupu); a new TEST_RPM applies while the shooter is on.
  */
+@Configurable   // Panels: TEST_RPM, INTAKE_IN_POWER, INTAKE_OUT_POWER, DRIVE_SCALE
 @TeleOp(name = "Fic Subsystem Test", group = "Fic")
 public class FicSubsystemTest extends LinearOpMode {
-    static final double TEST_RPM = 2800.0;   // inside the twin's shot table (2620-2910 RPM)
+    public static double TEST_RPM = 2800.0;        // inside the twin's shot table (2620-2910 RPM)
+    public static double INTAKE_IN_POWER = 1.0;    // both intake motors (intake1, intake2)
+    public static double INTAKE_OUT_POWER = -0.6;
+    public static double DRIVE_SCALE = 0.5;
 
     @Override
     public void runOpMode() {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
         telemetry.addData("init", "ok");
-        telemetry.addLine("A gate | LB scoop | Y shooter " + (int) TEST_RPM + " rpm | hold RB/B intake in/out");
+        telemetry.addLine("sticks drive | A gate | LB scoop | Y shooter | hold RB/B intake in/out | speeds in Panels");
         telemetry.update();
 
         try {
             waitForStart();
-            boolean lastA = false, lastLb = false, lastY = false;
+            boolean lastA = false, lastLb = false, lastY = false, shooterOn = false;
             while (opModeIsActive()) {
                 robot.periodic();
 
                 if (gamepad1.a && !lastA) robot.gate.toggle();
                 if (gamepad1.left_bumper && !lastLb) robot.scoop.toggle();
-                if (gamepad1.y && !lastY) robot.shooter.setTargetRPM(robot.shooter.getTargetRPM() > 0 ? 0.0 : TEST_RPM);
+                if (gamepad1.y && !lastY) shooterOn = !shooterOn;
+                robot.shooter.setTargetRPM(shooterOn ? TEST_RPM : 0.0);   // every loop: a Panels change applies at once
                 lastA = gamepad1.a;
                 lastLb = gamepad1.left_bumper;
                 lastY = gamepad1.y;
 
-                if (gamepad1.right_bumper) robot.intake.intakeIn();
-                else if (gamepad1.b) robot.intake.intakeOut();
+                if (gamepad1.right_bumper) robot.intake.setPower(INTAKE_IN_POWER);
+                else if (gamepad1.b) robot.intake.setPower(INTAKE_OUT_POWER);
                 else robot.intake.stop();
+                robot.drivetrain.driveRobotCentric(-gamepad1.left_stick_y * DRIVE_SCALE,
+                        gamepad1.left_stick_x * DRIVE_SCALE, gamepad1.right_stick_x * DRIVE_SCALE);
 
                 LimelightIOInputs ll = robot.limelight.getInputs();
                 telemetry.addData("gate", robot.gate.isOpen());
                 telemetry.addData("scoop", robot.scoop.isDeployed());
+                telemetry.addData("target rpm", "%.0f", shooterOn ? TEST_RPM : 0.0);
                 telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
+                telemetry.addData("intake in/out", "%.2f / %.2f", INTAKE_IN_POWER, INTAKE_OUT_POWER);
+                telemetry.addData("drive scale", "%.2f", DRIVE_SCALE);
                 telemetry.addData("rpm ok", robot.shooter.isAtTargetRPM());
                 telemetry.addData("ll", robot.limelight.isConnected());
                 telemetry.addData("ll tags", Arrays.toString(robot.limelight.visibleTagIds()));

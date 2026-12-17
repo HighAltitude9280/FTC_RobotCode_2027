@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -19,11 +20,12 @@ import org.firstinspires.ftc.teamcode.subsystems.shooter.ShooterIOInputs;
  * Telemetry shows every encoder (the odometry pods share the lf, rf and intake ports), the shooter RPM, both servos,
  * the Limelight, the heading and the battery voltage.
  */
+@Configurable   // Panels: MAX_POWER, SHOOTER_TEST_RPM (16-dec, Tupu)
 @TeleOp(name = "Test: Fic hardware", group = "test")
 public class FicHardwareTest extends LinearOpMode {
     static final String[] DEVICES = {"lf", "lr", "rr", "rf", "shooter", "intake", "gate", "scoop"};
-    static final double MAX_POWER = 0.5;
-    static final double SHOOTER_TEST_RPM = 3000;
+    public static double MAX_POWER = 0.5;
+    public static double SHOOTER_TEST_RPM = 3000;
     static final String VOLTAGE_SENSOR = "Control Hub";
 
     @Override

@@ -26,6 +26,11 @@ public class Intake {
         io.setIntakeMotorPower(outPower);
     }
 
+    /** Any power, for test OpModes that tune it live (Panels). */
+    public void setPower(double power) {
+        io.setIntakeMotorPower(power);
+    }
+
     public void stop() {
         io.stop();
     }
