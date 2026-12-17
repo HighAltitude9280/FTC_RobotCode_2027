@@ -154,11 +154,11 @@ public final class FicBotConstants {
     /** Intake and indexer share one 312 rpm motor (48T pulley, both stages out at 15T: 3.2:1). */
     /** Preload AUTO (shoot the preload, then leave). */
     public static final class Auto {
-        // Twin, 1.0 m, eta 0.5 [supuesto eta], this AUTO run whole with this code (closed loop): 2030 / 2060 / 2090 /
-        // 2120 RPM put 3.5 / 3.8 / 4.0 / 3.8 of 4 in (red) and 3.1 / 3.1 / 3.6 / 3.7 (blue), 12 seeds each. A burst of 4
-        // loses ~80 RPM. The shot table's RPMs above are commanded open-loop, ~3 % under the real wheel speed, so this
-        // is higher than its 1.0 m row. Set again once 4.2 measures eta.
-        public static final double PRELOAD_RPM = 2090.0;
+        // Twin with the shot measured on the robot (17-dec: hood 70.2, topspin, eta 0.506 from video), this AUTO run
+        // whole with this code (spin-up overshoot included), 25 seeds per alliance: of the 200 preload POLLEN, 192 in at
+        // 2090, 195 at 2120, 198 at 2150, 192 at 2180 RPM. Lower than the settled-wheel window at this pose (~2160-2260):
+        // the burst leaves on the overshoot [twin; the launch spread is supuesto, recalibrate on the robot].
+        public static final double PRELOAD_RPM = 2150.0;
         public static final double SPINUP_TIMEOUT_MS = 3000.0;  // shoot anyway if the flywheel is not ready by then
         public static final double SETTLE_MS = 300.0;           // in tolerance, wait this, and check again: not on the way up
         public static final double FEED_MS = 2500.0;            // gate open and indexer running: time for the whole preload
