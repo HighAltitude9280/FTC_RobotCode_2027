@@ -55,8 +55,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** Squared against the audience wall, as FicPreloadAuto. */
     static final double[] START = {24.84, 8.46, 270.0};
     /** First-CELL shot pose, 1.05 m from the CELL on the bearing of the old 0.95 m spot (19.1, 32.7, 210). Twin with the
-     *  shot measured on the robot (17-dec: hood 70.2, topspin, exit speed from video), the flywheel settled, 6 runs per
-     *  rpm: all 4 in at 2120-2240 rpm here, 2140-2220 at 0.95 m. */
+     *  shot measured on the robot (17-dec: hood 70.2, topspin, exit speed from video), the flywheel settled, 3 independent
+     *  runs per rpm (red and blue mirror exactly): all 4 in at 2120-2240 rpm here, 2140-2220 at 0.95 m. */
     static final double[] SHOOT_FIRST = {15.69, 30.73, 210.0};
     /** Second-CELL shot pose, 1.10 m from the CELL at bearing 135 deg (between the LOADING ZONE and the far FLOWER, clear of
      *  a partner beside the far end). Same twin study: all 4 in at 2120-2240 rpm here; at the old 1.0 m spot
@@ -117,15 +117,17 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  24 in for 90 deg still gave 2350. */
     static final double LANE_IN_PER_90_IN = 28.0;
 
-    /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND). Twin, 100 R1 PLAYOFFS runs per value: the
-     *  balls lost there were 97 at 2000 rpm, 44-55 at 2015-2075 (flat), 271 at 1970. */
+    /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND, 1.10 m), the flywheel settled. Twin with the
+     *  measured shot (17-dec), the whole R1 AUTO, 50 QUALIS runs per value (RPM_FIRST 2140): at least 2 TIPs in 30 at
+     *  2160, 45 at 2180, 38 at 2200. TIP 2 needs all 8 POLLEN in, and the one lost is mostly the last into a nearly full
+     *  CELL [twin; the launch spread is supuesto, recalibrate on the robot]. */
     static final double RPM = 2180.0;
-    /** Flywheel speed for the volleys at the first CELL (SHOOT_FIRST, 0.95 m). The 4th ball of a burst leaves ~2.8 %
-     *  slower than the 1st and fell short at 2030 (29 % of the 4th balls into the empty first CELL after TIP 2). Twin,
-     *  100 R1 PLAYOFFS runs per value, balls lost at the first CELL: 58 at 2030, 42 at 2045, 28 at 2060, 23 at 2075,
-     *  39 at 2090, 59 at 2120; 3 TIPs 45 -> 60 of 100 at 2060 [twin; the launch spread is supuesto, recalibrate on the
-     *  robot]. */
-    static final double RPM_FIRST = 2180.0;
+    /** Flywheel speed for the volleys at the first CELL (SHOOT_FIRST, 1.05 m). Lower than RPM: the first volley leaves
+     *  at ~3.2 s, still on the spin-up overshoot (twin: exit speed ~2 % above the settled wheel at the same target;
+     *  the robot read 2143 rpm for 2090 from 1.8 to ~4.3 s, 16-dec log). Twin with the measured shot (17-dec), the whole
+     *  R1 AUTO, 50 QUALIS runs per value (RPM 2180): at least 2 TIPs in 31 at 2100, 44 at 2120, 45 at 2140 and 2160,
+     *  37 at 2180, 25-29 at 2220 [twin; the launch spread is supuesto, recalibrate on the robot]. */
+    static final double RPM_FIRST = 2140.0;
     /** FEED_S: the 4th ball leaves GATE_PASS_S + 3 BALL_EVERY_S = 1.09 s after the open command (twin, 17-dic); 1.3 s
      *  leaves ~0.2 s of margin, as FicAutoShoot.FEED_S on the robot. */
     static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.3;
