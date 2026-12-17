@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * three pods give through Pedro's localizer, from (0, 0, 0) at START. Inches and degrees, Pedro's frame.
  * A = mark (writes a "mark" event to the log: press it with the robot still at each tape mark, Kanban 4.2).
  * B = flywheels on/off at {@link #SHOT_RPM}, to see the IMU and the pods with the shooter's vibration (robot still).
+ * Dpad up/down = flywheel target +-250 RPM (1000-3000), to see whether the IMU's drift follows the flywheel speed.
  * The Control Hub IMU's yaw goes in the log too (imu_deg, unwrapped), the reference for the pods' heading in a spin,
  * and so do the raw counts of the three pods (enc_l, enc_r, enc_s, before the direction signs in the header), so the
  * pods-only, IMU and fused headings can be compared offline from the same run.
@@ -29,6 +30,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 public class FicOdometryTest extends LinearOpMode {
     /** Flywheel target for the vibration check [supuesto]: the twin's 1.2 m shot at eta 0.50 is 2150 RPM. */
     public static final double SHOT_RPM = 2150.0;
+    public static final double RPM_STEP = 250.0, RPM_MIN = 1000.0, RPM_MAX = 3000.0;
 
     @Override
     public void runOpMode() {
@@ -42,7 +44,7 @@ public class FicOdometryTest extends LinearOpMode {
         DcMotorEx encR = hardwareMap.get(DcMotorEx.class, FicBotConstants.Odometry.RIGHT_ENCODER_NAME);
         DcMotorEx encS = hardwareMap.get(DcMotorEx.class, FicBotConstants.Odometry.STRAFE_ENCODER_NAME);
         RunLog log = RunLog.open("FicOdometryTest", "event", "marks", "x_in", "y_in", "h_deg", "drive_y", "drive_x",
-                "turn", "imu_deg", "imu_pitch", "imu_roll", "enc_l", "enc_r", "enc_s", "shooter_on");
+                "turn", "imu_deg", "imu_pitch", "imu_roll", "enc_l", "enc_r", "enc_s", "shooter_on", "target_rpm", "flywheel_rpm");
         log.header("pod_inches_per_count", FicBotConstants.Odometry.POD_INCHES_PER_COUNT)
                 .header("left_pod_y_in", FicBotConstants.Odometry.LEFT_POD_Y_IN)
                 .header("right_pod_y_in", FicBotConstants.Odometry.RIGHT_POD_Y_IN)
@@ -54,7 +56,8 @@ public class FicOdometryTest extends LinearOpMode {
         telemetry.addData("log", log.fileName());
         telemetry.update();
         int marks = 0;
-        boolean lastA = false, lastB = false, shooterOn = false;
+        boolean lastA = false, lastB = false, shooterOn = false, lastUp = false, lastDown = false;
+        double targetRpm = SHOT_RPM;
 
         try {
             waitForStart();
@@ -73,10 +76,18 @@ public class FicOdometryTest extends LinearOpMode {
                 boolean b = gamepad1.b;
                 if (b && !lastB) {
                     shooterOn = !shooterOn;
-                    if (shooterOn) robot.shooter.setTargetRPM(SHOT_RPM); else robot.shooter.stop();
+                    if (shooterOn) robot.shooter.setTargetRPM(targetRpm); else robot.shooter.stop();
                     event = shooterOn ? "shooter_on" : "shooter_off";
                 }
                 lastB = b;
+                boolean up = gamepad1.dpad_up, down = gamepad1.dpad_down;
+                if ((up && !lastUp) || (down && !lastDown)) {
+                    targetRpm = Math.max(RPM_MIN, Math.min(RPM_MAX, targetRpm + (up ? RPM_STEP : -RPM_STEP)));
+                    if (shooterOn) robot.shooter.setTargetRPM(targetRpm);
+                    event = "rpm";
+                }
+                lastUp = up;
+                lastDown = down;
                 YawPitchRollAngles ypr = imu.getRobotYawPitchRollAngles();
                 double yaw = ypr.getYaw(AngleUnit.DEGREES);
                 double dYaw = yaw - lastYaw;
@@ -86,7 +97,8 @@ public class FicOdometryTest extends LinearOpMode {
                 log.row(event, marks, odometry.state().pose().x(), odometry.state().pose().y(),
                         Math.toDegrees(odometry.state().pose().heading()), dy, dx, turn, imuUnwrapped,
                         ypr.getPitch(AngleUnit.DEGREES), ypr.getRoll(AngleUnit.DEGREES),
-                        encL.getCurrentPosition(), encR.getCurrentPosition(), encS.getCurrentPosition(), shooterOn ? 1 : 0);
+                        encL.getCurrentPosition(), encR.getCurrentPosition(), encS.getCurrentPosition(), shooterOn ? 1 : 0, targetRpm,
+                        robot.shooter.getCurrentRPM());
                 if (!event.isEmpty()) log.flush();
 
                 telemetry.addData("odo x", "%.3f", odometry.state().pose().x());
@@ -96,6 +108,8 @@ public class FicOdometryTest extends LinearOpMode {
                 telemetry.addData("imu pitch / roll (~0 if mounted right)", "%.1f / %.1f",
                         ypr.getPitch(AngleUnit.DEGREES), ypr.getRoll(AngleUnit.DEGREES));
                 telemetry.addData("marks", marks);
+                telemetry.addData("flywheels (B, dpad +-250)", "%s  target %.0f  now %.0f RPM", shooterOn ? "ON" : "off",
+                        targetRpm, robot.shooter.getCurrentRPM());
                 telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
                 telemetry.update();
             }
