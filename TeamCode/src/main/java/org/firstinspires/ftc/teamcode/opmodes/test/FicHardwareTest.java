@@ -23,7 +23,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shooter.ShooterIOInputs;
 @Configurable   // Panels: MAX_POWER, SHOOTER_TEST_RPM (16-dec, Tupu)
 @TeleOp(name = "Test: Fic hardware", group = "test")
 public class FicHardwareTest extends LinearOpMode {
-    static final String[] DEVICES = {"lf", "lr", "rr", "rf", "shooter", "intake", "gate", "scoop"};
+    static final String[] DEVICES = {"lf", "lr", "rr", "rf", "shooter", "intake1", "gate", "scoop"};
     public static double MAX_POWER = 0.5;
     public static double SHOOTER_TEST_RPM = 3000;
     public static boolean INVERT_INTAKE1 = false;   // flip intake1 against its constant direction
@@ -62,7 +62,7 @@ public class FicHardwareTest extends LinearOpMode {
                     device.equals("lf") ? power : 0, device.equals("rf") ? power : 0,
                     device.equals("lr") ? power : 0, device.equals("rr") ? power : 0);
             hw.intakeIndexer.setInverted(INVERT_INTAKE1, INVERT_INTAKE2);
-            hw.intakeIndexer.setIntakeMotorPower(device.equals("intake") ? power : 0);
+            hw.intakeIndexer.setIntakeMotorPower(device.equals("intake1") ? power : 0);
             if (toggle && device.equals("shooter")) shooterOn = !shooterOn;
             if (toggle && device.equals("gate")) hw.gate.setOpen(!hw.gate.isOpen());
             if (toggle && device.equals("scoop")) hw.scoop.setDeployed(!hw.scoop.isDeployed());
