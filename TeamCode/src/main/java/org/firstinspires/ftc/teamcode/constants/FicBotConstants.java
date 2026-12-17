@@ -118,6 +118,9 @@ public final class FicBotConstants {
         public static double I_ZONE_RPM = 150.0;
         public static double I_MAX_POWER = 0.1;
         public static double kD = 0.0;
+        /** Full power while the wheel is more than this under the target (bang-bang recovery after a ball; 17-dec,
+         *  robot: with kP 0.0006 the wheel only asked 0.84-0.90 power 250 rpm under the target). 0 = off. */
+        public static double BOOST_BELOW_RPM = 80.0;   // two encoder steps (~43 rpm each at this loop) under 2160: noise never trips it [inferido]
         public static final double RPM_TOLERANCE = 50.0;          // [inferido] under half the twin's scoring window at 1.0-1.3 m (+-72 to +-108 RPM)
 
         /*

@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
@@ -110,17 +111,29 @@ public class FicShotTest extends LinearOpMode {
         HubLed.set(hardwareMap, HubLed.MARK);
         record("gate_open " + liveParams(), "feed");
         ElapsedTime f = new ElapsedTime();
-        boolean pushed = false;
-        while (opModeIsActive() && f.seconds() < FicAutoShoot.GATE_LEAD_S + FicAutoShoot.FEED_S) {
-            if (!pushed && f.seconds() >= FicAutoShoot.GATE_LEAD_S) {
-                robot.intake.intakeIn();
-                intakePower = FicBotConstants.IntakeIndexer.IN_POWER;
-                record("push", "feed");
-                pushed = true;
-            }
+        while (opModeIsActive() && f.seconds() < FicAutoShoot.GATE_LEAD_S) {   // the gate opens, the indexer waits
             robot.periodic();
             record("", "feed");
             show(robot.shooter.getTargetRPM(), "feed");
+        }
+        BurstPacer pacer = new BurstPacer();
+        ElapsedTime p = new ElapsedTime();
+        boolean feeding = false;
+        record("push", "feed");
+        while (opModeIsActive()) {
+            robot.periodic();
+            double t = p.seconds();
+            int ballsBefore = pacer.balls();
+            boolean push = pacer.update(t, robot.shooter.getRPMError());
+            if (pacer.done(t)) break;
+            if (push != feeding) {
+                if (push) robot.intake.intakeIn(); else robot.intake.stop();
+                intakePower = push ? FicBotConstants.IntakeIndexer.IN_POWER : 0.0;
+                feeding = push;
+            }
+            String ev = pacer.balls() > ballsBefore ? "ball " + pacer.balls() : "";
+            record(ev, push ? "feed" : "hold");
+            show(robot.shooter.getTargetRPM(), push ? "feed" : "hold");
         }
         robot.gate.close();
         robot.intake.stop();
@@ -144,11 +157,14 @@ public class FicShotTest extends LinearOpMode {
     /** The values Panels can change, as they are at this instant (kept in the gate-order row of the log). */
     public static String liveParams() {
         return String.format(Locale.US, "kS=%.5f;kV=%.7f;kP=%.6f;kI=%.6f;kD=%.6f;gate_open=%.3f;gate_closed=%.3f;"
-                        + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f;gate_lead_s=%.3f",
+                        + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f;gate_lead_s=%.3f;pace_drop=%.0f;pace_resume=%.0f;"
+                        + "burst_balls=%d;pace_tail_s=%.3f;pace_max_s=%.2f",
                 FicBotConstants.Shooter.kS, FicBotConstants.Shooter.kV, FicBotConstants.Shooter.kP,
                 FicBotConstants.Shooter.kI, FicBotConstants.Shooter.kD, FicBotConstants.Gate.OPEN_POSITION,
                 FicBotConstants.Gate.CLOSED_POSITION, FicAutoShoot.SETTLE_S, FicAutoShoot.FEED_S,
-                FicAutoShoot.PREFEED_POWER, FicAutoShoot.GATE_LEAD_S);
+                FicAutoShoot.PREFEED_POWER, FicAutoShoot.GATE_LEAD_S, FicAutoShoot.PACE_DROP_RPM,
+                FicAutoShoot.PACE_RESUME_RPM, FicAutoShoot.BURST_BALLS, FicAutoShoot.PACE_TAIL_S,
+                FicAutoShoot.PACE_MAX_S);
     }
 
     private void header() {

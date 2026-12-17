@@ -80,6 +80,7 @@ public class TwinMotorShooterIO implements ShooterIO {
         double volts = battery.getVoltage();
         lastVolts = volts;
         if (volts > 1.0) power *= FicBotConstants.Shooter.NOMINAL_VOLTAGE / volts;
+        if (FicBotConstants.Shooter.BOOST_BELOW_RPM > 0.0 && error > FicBotConstants.Shooter.BOOST_BELOW_RPM) power = 1.0;
         apply(Math.max(0.0, Math.min(1.0, power)));   // never drives the flywheel backwards
     }
 

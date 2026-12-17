@@ -98,12 +98,24 @@ public class FicAutoShoot {
      *  0.15 x 270 deg = 40.5 deg [inferido span] at 0.11 s/60 deg (25-3 Speed, catalog, no load): 0.074 s full stroke,
      *  ~0.037 s to half [calculo]. 0.05 s covers the half stroke with a little margin; tune it live in Panels. */
     public static double GATE_LEAD_S = 0.05;
+    /** Burst pacing ({@link BurstPacer}): hold the indexer when the wheel falls this far under the target (a ball is in
+     *  it) and push again once it is back within PACE_RESUME_RPM, so every ball leaves at the same RPM (17-dec, robot:
+     *  without it the wheel fell 2186 -> 1714 rpm over the 4 balls and they missed the CELL). The encoder reads in
+     *  ~43 rpm steps at this loop, so the drop sits two steps out and the resume one step [inferido]. 0 = off. */
+    public static double PACE_DROP_RPM = 90.0;
+    public static double PACE_RESUME_RPM = 45.0;
+    /** Balls per burst; after the last one the gate closes PACE_TAIL_S later. PACE_MAX_S caps the feed (from the push). */
+    public static int BURST_BALLS = 4;
+    public static double PACE_TAIL_S = 0.10, PACE_MAX_S = 3.0;
 
     private final FicBotContainer robot;
     private final int[] tagsA, tagsB;
     private final ElapsedTime clock = new ElapsedTime();
     private State state = State.IDLE;
     private boolean pushed = false;
+    private BurstPacer pacer;
+    private double pushStart;
+    private boolean feeding = false;
     private boolean prefeeding = false;
     private double stepStart, alignedSince = -1, settledSince = -1;
     private int[] target;
@@ -205,20 +217,28 @@ public class FicAutoShoot {
                 } else settledSince = -1;
                 if (settledSince >= 0 && clock.seconds() - settledSince >= SETTLE_S) {
                     robot.gate.open();
-                    if (GATE_LEAD_S > 0.0) robot.intake.stop(); else robot.intake.intakeIn();
-                    pushed = GATE_LEAD_S <= 0.0;
+                    robot.intake.stop();                  // nothing loads the gate while it opens
+                    pushed = false;
+                    feeding = false;
+                    pacer = new BurstPacer();
                     to(State.FEED);
                 }
                 break;
             case FEED:
-                if (!pushed && since() >= GATE_LEAD_S) {
-                    robot.intake.intakeIn();
+                if (!pushed) {
+                    if (since() < GATE_LEAD_S) break;
                     pushed = true;
+                    pushStart = clock.seconds();
                 }
-                if (since() >= GATE_LEAD_S + FEED_S) {
+                double t = clock.seconds() - pushStart;
+                boolean push = pacer.update(t, robot.shooter.getRPMError());
+                if (pacer.done(t)) {
                     robot.gate.close();
                     robot.intake.stop();
                     to(State.DONE);
+                } else if (push != feeding) {
+                    if (push) robot.intake.intakeIn(); else robot.intake.stop();
+                    feeding = push;
                 }
                 break;
             default:
