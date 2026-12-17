@@ -58,10 +58,13 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  shot measured on the robot (17-dec: hood 70.2, topspin, exit speed from video), the flywheel settled, 3 independent
      *  runs per rpm (red and blue mirror exactly): all 4 in at 2120-2240 rpm here, 2140-2220 at 0.95 m. */
     static final double[] SHOOT_FIRST = {15.69, 30.73, 210.0};
-    /** Second-CELL shot pose, 1.10 m from the CELL at bearing 135 deg (between the LOADING ZONE and the far FLOWER, clear of
-     *  a partner beside the far end). Same twin study: all 4 in at 2120-2240 rpm here; at the old 1.0 m spot
-     *  (30.0, 113.9) never 4 of 4 in every run, and closer is worse (0.90 m: none in). */
-    static final double[] SHOOT_SECOND = {27.22, 116.68, 135.0};
+    /** Second-CELL shot pose: 2.5 in up the field from the 1.10 m spot (27.22, 116.68) at bearing 135 deg (between the
+     *  LOADING ZONE and the far FLOWER, clear of a partner beside the far end). TIP 2 needs all 8 POLLEN in and the one
+     *  lost is mostly the last into a nearly full CELL. Twin with the measured shot (17-dec), the whole R1 AUTO, 50
+     *  QUALIS runs: at least 2 TIPs in 45 (exit-speed efficiency 0.506) and 28 (0.499, the low edge of the video) at
+     *  the 1.10 m spot, 40 and 41 here, 39 and 42 at 3.5 in [twin; the launch spread is supuesto]. Picked by the worse
+     *  efficiency. At the old 1.0 m spot (30.0, 113.9) never 4 of 4 in every run. */
+    static final double[] SHOOT_SECOND = {27.22, 119.18, 135.0};
 
     /** No-show partner: its 4 pre-loads lie against the side wall at the LOADING ZONE's middle (y 105.9 in). Nose in;
      *  the intake catches +-7.3 in around the centre. */
@@ -117,8 +120,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  24 in for 90 deg still gave 2350. */
     static final double LANE_IN_PER_90_IN = 28.0;
 
-    /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND, 1.10 m), the flywheel settled. Twin with the
-     *  measured shot (17-dec), the whole R1 AUTO, 50 QUALIS runs per value (RPM_FIRST 2140): at least 2 TIPs in 30 at
+    /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND), the flywheel settled. Twin with the
+     *  measured shot (17-dec), the whole R1 AUTO from the 1.10 m spot, 50 QUALIS runs per value (RPM_FIRST 2140): at least 2 TIPs in 30 at
      *  2160, 45 at 2180, 38 at 2200. TIP 2 needs all 8 POLLEN in, and the one lost is mostly the last into a nearly full
      *  CELL [twin; the launch spread is supuesto, recalibrate on the robot]. */
     static final double RPM = 2180.0;
