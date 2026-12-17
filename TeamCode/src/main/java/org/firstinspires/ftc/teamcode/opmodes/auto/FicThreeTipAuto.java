@@ -54,12 +54,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     // RED poses: x, y (inches), heading (deg).
     /** Squared against the audience wall, as FicPreloadAuto. */
     static final double[] START = {24.84, 8.46, 270.0};
-    /** First-CELL shot pose from a sim study of 4-ball bursts: 47-50 of 50
-     *  four-ball bursts in at 2030 rpm in the twin, vs 43/50 at the old 1.0 m spot (24.84, 22.04, 225). */
-    static final double[] SHOOT_FIRST = {19.1, 32.7, 210.0};
-    /** 1.0 m from the second CELL at bearing 135 deg: the mirror of SHOOT_FIRST about the field's mid line (the CELLs
-     *  are mirrored), between the LOADING ZONE and the far FLOWER, clear of a partner beside the far end. */
-    static final double[] SHOOT_SECOND = {30.0, 113.9, 135.0};
+    /** First-CELL shot pose, 1.05 m from the CELL on the bearing of the old 0.95 m spot (19.1, 32.7, 210). Twin with the
+     *  shot measured on the robot (17-dec: hood 70.2, topspin, exit speed from video), the flywheel settled, 6 runs per
+     *  rpm: all 4 in at 2120-2240 rpm here, 2140-2220 at 0.95 m. */
+    static final double[] SHOOT_FIRST = {15.69, 30.73, 210.0};
+    /** Second-CELL shot pose, 1.10 m from the CELL at bearing 135 deg (between the LOADING ZONE and the far FLOWER, clear of
+     *  a partner beside the far end). Same twin study: all 4 in at 2120-2240 rpm here; at the old 1.0 m spot
+     *  (30.0, 113.9) never 4 of 4 in every run, and closer is worse (0.90 m: none in). */
+    static final double[] SHOOT_SECOND = {27.22, 116.68, 135.0};
 
     /** No-show partner: its 4 pre-loads lie against the side wall at the LOADING ZONE's middle (y 105.9 in). Nose in;
      *  the intake catches +-7.3 in around the centre. */
@@ -117,14 +119,16 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND). Twin, 100 R1 PLAYOFFS runs per value: the
      *  balls lost there were 97 at 2000 rpm, 44-55 at 2015-2075 (flat), 271 at 1970. */
-    static final double RPM = 2030.0;
+    static final double RPM = 2180.0;
     /** Flywheel speed for the volleys at the first CELL (SHOOT_FIRST, 0.95 m). The 4th ball of a burst leaves ~2.8 %
      *  slower than the 1st and fell short at 2030 (29 % of the 4th balls into the empty first CELL after TIP 2). Twin,
      *  100 R1 PLAYOFFS runs per value, balls lost at the first CELL: 58 at 2030, 42 at 2045, 28 at 2060, 23 at 2075,
      *  39 at 2090, 59 at 2120; 3 TIPs 45 -> 60 of 100 at 2060 [twin; the launch spread is supuesto, recalibrate on the
      *  robot]. */
-    static final double RPM_FIRST = 2060.0;
-    static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.0;   // the 4th ball leaves ~0.87 s after the gate opens (twin)
+    static final double RPM_FIRST = 2180.0;
+    /** FEED_S: the 4th ball leaves GATE_PASS_S + 3 BALL_EVERY_S = 1.09 s after the open command (twin, 17-dic); 1.3 s
+     *  leaves ~0.2 s of margin, as FicAutoShoot.FEED_S on the robot. */
+    static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.3;
     static final double CREEP_POWER = 0.30, CREEP_S = 1.8, HEADING_KP = 1.5;
     /** At the wall: stopped when it moves under STALL_IN in STALL_S (odometry can be 2-3 in off after the lane, so the
      *  stop is not a pose). The dwell covers one retry of a ball the intake missed (it comes back ~0.5 s later). */
@@ -200,9 +204,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  3 NECTAR + 2 POLLEN and 7 POLLEN do not tip). */
     static final int FIRST_START_NEED = 3, TIP_NEED = 8, BALLS_PER_VOLLEY = 4;
     /** Partial volley: the gate lets balls through from GATE_PASS_S after the open command, one every BALL_EVERY_S, and
-     *  stops them GATE_PASS_S after the close command [twin gate: 0.56 s stroke, passing at half; calibrate on the robot,
-     *  4.4]. */
-    static final double GATE_PASS_S = 0.28, BALL_EVERY_S = 0.25;
+     *  stops them GATE_PASS_S after the close command. Gate: goBILDA 25-3 Speed, 0.11 s/60 deg (catalog) over the
+     *  measured 0.15 -> 0.0 stroke (~40.5 deg, inferred 270 deg span) = 0.074 s, passing at half. One ball every
+     *  0.32-0.37 s with the intake at 0.8 (robot video, 17-dec); 1.0 is not measured. Calibrate on the robot, 4.4. */
+    static final double GATE_PASS_S = 0.04, BALL_EVERY_S = 0.35;
     /** The flywheel dips this much below its target while balls leave (twin: ~50-80 rpm a ball); no dip = nothing fired. */
     static final double FIRE_DIP_RPM = 40.0;
     /** One ball leaving: a drop of at least BALL_DIP_RPM below the running peak; the next is counted from BALL_REARM_S
