@@ -106,12 +106,18 @@ public class FicShotTest extends LinearOpMode {
         }
         telemetry.addData("burst", "%d open at t=%.2f rpm=%.0f", n, clock.seconds(), robot.shooter.getCurrentRPM());
         robot.gate.open();
-        robot.intake.intakeIn();
-        intakePower = FicBotConstants.IntakeIndexer.IN_POWER;
+        setIntake(0.0);                                 // nothing loads the gate while it opens (FicAutoShoot.GATE_LEAD_S)
         HubLed.set(hardwareMap, HubLed.MARK);
         record("gate_open " + liveParams(), "feed");
         ElapsedTime f = new ElapsedTime();
-        while (opModeIsActive() && f.seconds() < FicAutoShoot.FEED_S) {
+        boolean pushed = false;
+        while (opModeIsActive() && f.seconds() < FicAutoShoot.GATE_LEAD_S + FicAutoShoot.FEED_S) {
+            if (!pushed && f.seconds() >= FicAutoShoot.GATE_LEAD_S) {
+                robot.intake.intakeIn();
+                intakePower = FicBotConstants.IntakeIndexer.IN_POWER;
+                record("push", "feed");
+                pushed = true;
+            }
             robot.periodic();
             record("", "feed");
             show(robot.shooter.getTargetRPM(), "feed");
@@ -138,11 +144,11 @@ public class FicShotTest extends LinearOpMode {
     /** The values Panels can change, as they are at this instant (kept in the gate-order row of the log). */
     public static String liveParams() {
         return String.format(Locale.US, "kS=%.5f;kV=%.7f;kP=%.6f;kI=%.6f;kD=%.6f;gate_open=%.3f;gate_closed=%.3f;"
-                        + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f",
+                        + "settle_s=%.3f;feed_s=%.3f;prefeed=%.2f;gate_lead_s=%.3f",
                 FicBotConstants.Shooter.kS, FicBotConstants.Shooter.kV, FicBotConstants.Shooter.kP,
                 FicBotConstants.Shooter.kI, FicBotConstants.Shooter.kD, FicBotConstants.Gate.OPEN_POSITION,
                 FicBotConstants.Gate.CLOSED_POSITION, FicAutoShoot.SETTLE_S, FicAutoShoot.FEED_S,
-                FicAutoShoot.PREFEED_POWER);
+                FicAutoShoot.PREFEED_POWER, FicAutoShoot.GATE_LEAD_S);
     }
 
     private void header() {

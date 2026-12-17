@@ -93,11 +93,17 @@ public class FicAutoShoot {
      *  gate when it opens. 0 = off (the indexer starts with the gate). Only on the robot, and only once the gate closes
      *  reliably: it loads the gate servo. The twin feeds through the gate on a timer, so it cannot show the gain. */
     public static double PREFEED_POWER = 0.0;
+    /** Time from the gate's open command to the indexer push (17-dec, robot: with both at once the 4 balls jammed the
+     *  gate before it opened). The indexer is stopped meanwhile, so nothing loads the gate while it opens. Gate stroke
+     *  0.15 x 270 deg = 40.5 deg [inferido span] at 0.11 s/60 deg (25-3 Speed, catalog, no load): 0.074 s full stroke,
+     *  ~0.037 s to half [calculo]. 0.05 s covers the half stroke with a little margin; tune it live in Panels. */
+    public static double GATE_LEAD_S = 0.05;
 
     private final FicBotContainer robot;
     private final int[] tagsA, tagsB;
     private final ElapsedTime clock = new ElapsedTime();
     private State state = State.IDLE;
+    private boolean pushed = false;
     private boolean prefeeding = false;
     private double stepStart, alignedSince = -1, settledSince = -1;
     private int[] target;
@@ -199,12 +205,17 @@ public class FicAutoShoot {
                 } else settledSince = -1;
                 if (settledSince >= 0 && clock.seconds() - settledSince >= SETTLE_S) {
                     robot.gate.open();
-                    robot.intake.intakeIn();
+                    if (GATE_LEAD_S > 0.0) robot.intake.stop(); else robot.intake.intakeIn();
+                    pushed = GATE_LEAD_S <= 0.0;
                     to(State.FEED);
                 }
                 break;
             case FEED:
-                if (since() >= FEED_S) {
+                if (!pushed && since() >= GATE_LEAD_S) {
+                    robot.intake.intakeIn();
+                    pushed = true;
+                }
+                if (since() >= GATE_LEAD_S + FEED_S) {
                     robot.gate.close();
                     robot.intake.stop();
                     to(State.DONE);

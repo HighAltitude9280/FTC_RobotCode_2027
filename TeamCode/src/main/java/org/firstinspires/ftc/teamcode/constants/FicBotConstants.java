@@ -200,10 +200,10 @@ public final class FicBotConstants {
         // against the closed gate, so the same stroke now sits at 0.27 closed / 0.12 open.
         // Third measurement, 16-dic (Panels): the POLLEN pushes the gate when the indexer stacks them against it, which
         // is what kept moving it; now 0.15 closed / 0.0 open (0.0 is the end of the range: no margin left to open more).
-        // Fourth measurement, 17-dec afternoon (Panels, Joaquin and Tupu): 0.6 closed / 0.43 open (the servo still works
-        // reversed: open is the lower position).
-        public static double CLOSED_POSITION = 0.6;
-        public static double OPEN_POSITION = 0.43;
+        // Fifth measurement, 17-dec afternoon (Panels, Joaquin and Tupu): 0.3 closed / 0.15 open, after 0.6 / 0.43 the
+        // same afternoon (the servo still works reversed: open is the lower position).
+        public static double CLOSED_POSITION = 0.3;
+        public static double OPEN_POSITION = 0.15;
 
         private Gate() {}
     }
