@@ -131,6 +131,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  R1 AUTO, 50 QUALIS runs per value (RPM 2180): at least 2 TIPs in 31 at 2100, 44 at 2120, 45 at 2140 and 2160,
      *  37 at 2180, 25-29 at 2220 [twin; the launch spread is supuesto, recalibrate on the robot]. */
     static final double RPM_FIRST = 2140.0;
+    /** Flywheel speed for the later volleys at the first CELL (3a and 3b after TIP 2, a fallback to it), the flywheel
+     *  settled. At RPM_FIRST, settled, the 3a volley left ~1.7 % slower than the first one and lost 4.8 % of its balls
+     *  (twin, 17-dec, 100 PLAYOFFS runs). Whole R1 AUTO, 500 PLAYOFFS runs per value (eta 0.506): 2 TIPs and 4 POLLEN
+     *  in the third CELL in 312 at 2140, 335 at 2180, 358 at 2200, 359 at 2220. Candidate: not yet checked at eta
+     *  0.499, in QUALIS or against the forced failures. */
+    static final double RPM_FIRST_SETTLED = 2200.0;
     /** FEED_S: the 4th ball leaves GATE_PASS_S + 3 BALL_EVERY_S = 1.09 s after the open command (twin, 17-dic); 1.3 s
      *  leaves ~0.2 s of margin, as FicAutoShoot.FEED_S on the robot. */
     static final double SPINUP_S = 1.5, SETTLE_S = 0.15, FEED_S = 1.3;
@@ -561,7 +567,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  few degrees off: at 1 m, 5 deg puts the ball ~9 cm aside, so the hold finishes the turn before the gate opens. */
     protected int volley(double[] aim, boolean first, boolean look, int balls) {
         if (t() > LAST_RELEASE_S) return 0;
-        robot.shooter.setTargetRPM(first ? RPM_FIRST : RPM);
+        robot.shooter.setTargetRPM(first ? (volleys == 0 ? RPM_FIRST : RPM_FIRST_SETTLED) : RPM);
         Pose target = pose(aim);
         follower.hold(target);
         ElapsedTime w = new ElapsedTime();
