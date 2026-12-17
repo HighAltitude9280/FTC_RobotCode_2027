@@ -18,11 +18,11 @@ import java.util.Arrays;
 @Configurable   // Panels: TEST_RPM, INTAKE_IN_POWER, INTAKE_OUT_POWER, DRIVE_SCALE
 @TeleOp(name = "Fic Subsystem Test", group = "Fic")
 public class FicSubsystemTest extends LinearOpMode {
-    public static double TEST_RPM = 2800.0;        // inside the twin's shot table (2620-2910 RPM)
-    public static double INTAKE_IN_POWER = 1.0;    // both intake motors (intake1, intake2)
+    public static double TEST_RPM = 2160.0;        // inside the twin's shot table (2620-2910 RPM)
+    public static double INTAKE_IN_POWER = 0.8;    // both intake motors (intake1, intake2)
     public static double INTAKE_OUT_POWER = -0.6;
     public static boolean INVERT_INTAKE1 = false;   // flip intake1 against its constant direction
-    public static boolean INVERT_INTAKE2 = false;   // flip intake2 against its constant direction
+    public static boolean INVERT_INTAKE2 = true;   // flip intake2 against its constant direction
     public static double DRIVE_SCALE = 0.5;
 
     @Override
