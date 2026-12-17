@@ -96,8 +96,9 @@ public class FicAutoShoot {
     /** Time from the gate's open command to the indexer push (17-dec, robot: with both at once the 4 balls jammed the
      *  gate before it opened). The indexer is stopped meanwhile, so nothing loads the gate while it opens. Gate stroke
      *  0.15 x 270 deg = 40.5 deg [inferido span] at 0.11 s/60 deg (25-3 Speed, catalog, no load): 0.074 s full stroke,
-     *  ~0.037 s to half [calculo]. 0.05 s covers the half stroke with a little margin; tune it live in Panels. */
-    public static double GATE_LEAD_S = 0.05;
+     *  ~0.037 s to half [calculo]. Measured 17-dec on the robot: 0.05 s still jammed (drops of 857-1071 rpm, the balls
+     *  pressed the half-open gate); 0.17 s fed cleanly in every burst (4/4 at 16:20). */
+    public static double GATE_LEAD_S = 0.17;
     /** Burst pacing ({@link BurstPacer}): hold the indexer when the wheel falls this far under the target (a ball is in
      *  it) and push again once it is back within PACE_RESUME_RPM, so every ball leaves at the same RPM (17-dec, robot:
      *  without it the wheel fell 2186 -> 1714 rpm over the 4 balls and they missed the CELL). The encoder reads in
