@@ -22,7 +22,7 @@ public class FicSubsystemTest extends LinearOpMode {
     public static double INTAKE_IN_POWER = 0.8;    // both intake motors (intake1, intake2)
     public static double INTAKE_OUT_POWER = -0.6;
     public static boolean INVERT_INTAKE1 = false;   // flip intake1 against its constant direction
-    public static boolean INVERT_INTAKE2 = true;   // flip intake2 against its constant direction
+    public static boolean INVERT_INTAKE2 = false;  // flip intake2 against its constant direction
     public static double DRIVE_SCALE = 0.5;
 
     @Override

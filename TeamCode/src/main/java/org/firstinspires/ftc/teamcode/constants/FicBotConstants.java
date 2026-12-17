@@ -174,8 +174,9 @@ public final class FicBotConstants {
          * Power only: never change its run mode (Pedro's Encoder sets RUN_WITHOUT_ENCODER for the pod).
          */
         public static final String MOTOR2_NAME = "intake2";
-        /** FORWARD since 16-dec (Tupu: "invierte uno de los intakes"); Panels can still flip each one in the tests. */
-        public static final DcMotorSimple.Direction MOTOR2_DIRECTION = DcMotorSimple.Direction.FORWARD;
+        /** REVERSE, measured 17-dec on the robot (Joaquin and Tupu): it pulls the balls in only with Fic Subsystem
+         *  Test's INVERT_INTAKE2 = true over the old FORWARD. Panels can still flip each one in the tests. */
+        public static final DcMotorSimple.Direction MOTOR2_DIRECTION = DcMotorSimple.Direction.REVERSE;
         public static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
         public static final double IN_POWER = 1.0;                 // [supuesto]
         public static final double OUT_POWER = -0.6;               // [supuesto] operator unjam
