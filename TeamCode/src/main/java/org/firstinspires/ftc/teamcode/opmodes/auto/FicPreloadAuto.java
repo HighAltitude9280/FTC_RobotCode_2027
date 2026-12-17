@@ -26,6 +26,9 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *
  * Poses are Pedro inches for RED with the origin at the red audience-side corner; BLUE mirrors them through the field
  * centre. Every wait has a timeout, so the robot still leaves if the shot or a path never finishes.
+ *
+ * The follower starts at START plus the selected field's correction (FicStartCorrection; back in init cycles the
+ * field), and the first path starts there.
  */
 public abstract class FicPreloadAuto extends LinearOpMode {
     /** Field centre in this frame (inches): the field is 3.5858 m wall to wall. */
@@ -52,11 +55,34 @@ public abstract class FicPreloadAuto extends LinearOpMode {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
         Follower follower = FicPedroConstants.create(hardwareMap);   // after the container: the pods own their ports
 
-        Pose start = pose(START_X_IN, START_Y_IN, START_HEADING_DEG);
+        double[] nominal = {START_X_IN, START_Y_IN, START_HEADING_DEG};
+        FicStartCorrection.reset();
+        double[] corrected = FicStartCorrection.correct(nominal);
         Pose shootAt = pose(SHOOT_X_IN, SHOOT_Y_IN, SHOOT_HEADING_DEG);
         Pose leaveTo = pose(LEAVE_X_IN, LEAVE_Y_IN, LEAVE_HEADING_DEG);
-        follower.setPose(start);
+        follower.setPose(pose(corrected[0], corrected[1], corrected[2]));
         follower.update();
+
+        boolean lastBack = false;
+        while (!isStarted() && !isStopRequested()) {
+            if (gamepad1.back && !lastBack) FicStartCorrection.next();
+            lastBack = gamepad1.back;
+            Pose n = pose(nominal[0], nominal[1], nominal[2]);
+            telemetry.addData("init", "ok (back = field)");
+            telemetry.addData("field", FicStartCorrection.summary());
+            telemetry.addData("START " + (isBlue() ? "BLUE" : "RED"),
+                    FicStartCorrection.describe(n.x(), n.y(), Math.toDegrees(n.heading())));
+            telemetry.addLine(FicStartCorrection.placement(isBlue(), nominal, 2 * FIELD_CENTER_IN));
+            telemetry.addLine(FicStartCorrection.FRAME);
+            telemetry.update();
+            idle();
+        }
+        double[] chosen = FicStartCorrection.correct(nominal);   // the field may have changed in init
+        if (!java.util.Arrays.equals(chosen, corrected)) {
+            follower.setPose(pose(chosen[0], chosen[1], chosen[2]));
+            follower.update();
+        }
+        Pose start = pose(chosen[0], chosen[1], chosen[2]);
 
         Command auto = sequential(
                 instant(() -> { step = "drive"; robot.shooter.setTargetRPM(FicBotConstants.Auto.PRELOAD_RPM); }),
@@ -75,10 +101,7 @@ public abstract class FicPreloadAuto extends LinearOpMode {
                 instant(() -> step = "done")
         );
 
-        telemetry.addData("init", "ok");
-        telemetry.update();
         try {
-            waitForStart();
             if (isStopRequested()) return;
 
             auto.schedule();

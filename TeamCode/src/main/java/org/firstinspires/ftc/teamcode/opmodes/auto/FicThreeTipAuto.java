@@ -7,6 +7,8 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import java.util.Arrays;
+
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
@@ -39,7 +41,11 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * get closer than ~9 in to the wall and its intake catches +-7.3 in around the centre.
  *
  * Poses are Pedro inches for RED (origin at the red audience-side corner); BLUE is the point reflection through the
- * field centre. Heading = direction of the front (intake); the shooter is at the rear.
+ * field centre. Heading = direction of the front (intake); the shooter is at the rear. The follower starts at START
+ * plus the selected field's correction (FicStartCorrection; back in init cycles the field).
+ *
+ * Chassis-only and step mode (the Tramos OpModes, FicR1Tramos): the same route and paths with the shooter, gate,
+ * intake and camera off, the time checks off, and a pause at the end of each segment (see segment()).
  */
 public abstract class FicThreeTipAuto extends LinearOpMode {
     public enum Partner { TOP, BOTTOM, NONE }
@@ -156,6 +162,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** No volley opens after this: nothing would leave before the robot is disabled. Balls that land after the TIP count
      *  is out of reach still stay in the CELL for TELEOP. */
     static final double LAST_RELEASE_S = 29.6;
+    /** Chassis only: PARK's leg timeout (no AUTO clock to cut it). */
+    static final double CHASSIS_PARK_S = 8.0;
     /** From the first CELL's shot pose: the GARDEN pickup and back to the gate opening of its volley. Twin, 14-dic, R1,
      *  38 runs: 4.1-5.1 s from the last ball of the volley before to the first ball of the GARDEN's (median 4.56), and
      *  the first ball leaves after the gate opens, so 5.0 s covers them all. The straight-line estimate said ~6.1 s. */
@@ -246,6 +254,18 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     private final StringBuilder tagLog = new StringBuilder();
     protected Layout layout = Layout.ROW;
     protected int volleys = 0;
+    /** Chassis only (Tramos): no shooter, gate, intake or camera; a volley holds its aim pose and counts its balls as
+     *  fired (holdAim), so the belief, and with it every path, follows a clean QUALIS run. No time check skips a step
+     *  or cuts a leg (fits(), inTime(), LAST_RELEASE_S, park()). */
+    protected boolean chassisOnly = false;
+    /** Step mode (Tramos): R1's route calls segment() at each step; the subclass pauses there. */
+    protected boolean stepMode = false;
+    /** Step mode, starting from a later segment: the segments before it do not move (drive, chain, creep, pull and the
+     *  aim hold return at once) and only update the belief. */
+    protected boolean skipping = false;
+    /** Seconds spent in step-mode pauses, left out of t(). */
+    protected double pausedS = 0.0;
+    private boolean lastBack = false;
     /** Belief: which CELL is up (true = the first, the one SHOOT_FIRST faces) and the POLLEN in each since it rose. */
     protected boolean firstUp = true;
     protected int[] inCell = {0, 0};
@@ -276,7 +296,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return new double[]{2 * FIELD_CENTER_IN - q.x(), 2 * FIELD_CENTER_IN - q.y(), h - 180.0};
     }
 
-    protected double t() { return clock.seconds(); }
+    protected double t() { return clock.seconds() - pausedS; }
 
     /** Reads the init selection from gamepad1 (see the class comment). */
     protected void readSelection() {
@@ -290,7 +310,52 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (gamepad1.right_bumper) layout = Layout.COLUMN_PASS;
         if (gamepad1.b) aimByTags = true;
         if (gamepad1.dpad_right) shortTipCheck = true;
+        if (gamepad1.back && !lastBack) FicStartCorrection.next();
+        lastBack = gamepad1.back;
     }
+
+    /** Init telemetry (telemetry.update() is the caller's). */
+    protected void initTelemetry() {
+        telemetry.addData("init", "3 TIPs %s: dpad up/down/left = partner TOP/BOTTOM/NO-SHOW, X/Y = QUALIS/PLAYOFFS, "
+                + "A/LB/RB = TOP pre-loads ROW/COLUMN nose in/COLUMN pass, dpad right = short-TIP check, back = field", routeName());
+        telemetry.addData("partner", partner.name());
+        telemetry.addData("layout", layout().name());
+        telemetry.addData("mode", mode.name());
+        startTelemetry();
+    }
+
+    /** The selected field's correction and the nominal START of this alliance (field inches and cm). */
+    protected void startTelemetry() {
+        telemetry.addData("field", FicStartCorrection.summary());
+        Pose s = pose(START);
+        telemetry.addData("START " + (isBlue() ? "BLUE" : "RED"), FicStartCorrection.describe(s.x(), s.y(), Math.toDegrees(s.heading())));
+        telemetry.addLine(FicStartCorrection.placement(isBlue(), START, 2 * FIELD_CENTER_IN));
+        telemetry.addLine(FicStartCorrection.FRAME);
+    }
+
+    /** RED pose the follower starts from: START corrected for the selected field. */
+    protected double[] startPose() {
+        return FicStartCorrection.correct(START);
+    }
+
+    /** RED pose where the robot is placed when the AUTO starts (step mode overrides it for a later segment). */
+    protected double[] placedPose() {
+        return startPose();
+    }
+
+    /** After the start, before the route (step mode writes its log header here). */
+    protected void onStart() {}
+
+    /** Marks the start of a route step; R1 calls it with its step names. Step mode overrides it to pause between them. */
+    protected void segment(String name) {
+        step = name;
+    }
+
+    /** After PARK (step mode logs the last segment). */
+    protected void endSegments() {}
+
+    /** More lines in the running telemetry (before update()). */
+    protected void extraTelemetry() {}
 
     /** The partner's layout that applies: columns only with a TOP partner. */
     protected Layout layout() {
@@ -301,26 +366,33 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     public void runOpMode() {
         robot = new FicBotContainer(hardwareMap);
         follower = FicPedroConstants.create(hardwareMap);
-        follower.setPose(pose(START));
+        FicStartCorrection.reset();
+        double[] initPose = placedPose();
+        follower.setPose(pose(initPose));
         follower.update();
         try {
             while (!isStarted() && !isStopRequested()) {
                 readSelection();
-                telemetry.addData("init", "3 TIPs %s: dpad up/down/left = partner TOP/BOTTOM/NO-SHOW, X/Y = QUALIS/PLAYOFFS, "
-                        + "A/LB/RB = TOP pre-loads ROW/COLUMN nose in/COLUMN pass, dpad right = short-TIP check", routeName());
-                telemetry.addData("partner", partner.name());
-                telemetry.addData("layout", layout().name());
-                telemetry.addData("mode", mode.name());
+                initTelemetry();
                 telemetry.update();
                 idle();
             }
             if (isStopRequested()) return;
+            double[] placed = placedPose();             // the field (or the start segment) may have changed in init
+            if (!Arrays.equals(placed, initPose)) {
+                follower.setPose(pose(placed));
+                follower.update();
+            }
             clock.reset();
-            robot.shooter.setTargetRPM(RPM_FIRST);  // the flywheel stays at speed the whole AUTO (the first volley is at the first CELL)
+            onStart();
+            // the flywheel stays at speed the whole AUTO (the first volley is at the first CELL)
+            if (!chassisOnly) robot.shooter.setTargetRPM(RPM_FIRST);
             route();
             robot.shooter.stop();
             robot.intake.stop();
+            if (stepMode) segment("park");
             park();
+            endSegments();
             step = "done";
             follower.stop();
             while (opModeIsActive()) loop("done");
@@ -354,7 +426,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** QUALIS: true if `seconds` more of work ending at RED pose `end` still leaves time to PARK. PLAYOFFS: always true
      *  (the volleys themselves stop at LAST_RELEASE_S). */
     protected boolean fits(double seconds, double[] end) {
-        if (mode == Mode.PLAYOFFS) return true;
+        if (mode == Mode.PLAYOFFS || chassisOnly) return true;
         return t() + seconds + parkTravelS(end) <= AUTO_S - PARK_MARGIN_S;
     }
 
@@ -362,10 +434,10 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  anyway, since a late try costs nothing (twin: the straight-line estimate it used to skip with left PARK at 23 %
      *  of the PLAYOFFS runs when 70 % made it). */
     protected void park() {
-        if (AUTO_S - t() < 0.5) return;
+        if (!chassisOnly && AUTO_S - t() < 0.5) return;
         step = "park";
         double[] f = red(follower.pose()), g = parkPose();
-        double timeout = Math.max(1.0, AUTO_S - t() - 0.1);
+        double timeout = chassisOnly ? CHASSIS_PARK_S : Math.max(1.0, AUTO_S - t() - 0.1);
         if (parkSideStep(f, g)) chain(timeout, new double[]{f[0], g[1], f[2]}, g);
         else travel(pose(g), timeout);
     }
@@ -395,10 +467,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         telemetry.addData("cell", firstUp ? "FIRST" : "SECOND");
         telemetry.addData("event", event);
         telemetry.addData("look", "%d/%d", lookBest, lookFrames);
+        extraTelemetry();
         telemetry.update();
     }
 
     protected void drive(Pose to, double timeoutS) {
+        if (skipping) return;
         Pose from = follower.pose();
         follower.follow(Paths.line(from, to).linear(from, to));
         ElapsedTime w = new ElapsedTime();
@@ -423,6 +497,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** Follows RED waypoints as one path (no stop at the corners), turning linearly to each waypoint's heading along
      *  its leg. */
     protected void chain(double timeoutS, double[]... redPoints) {
+        if (skipping) return;
         com.pedropathing.paths.Path[] legs = new com.pedropathing.paths.Path[redPoints.length];
         Pose a = follower.pose();
         for (int i = 0; i < redPoints.length; i++) {
@@ -490,12 +565,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (carried <= 0) return false;                         // nothing to shoot (a spare already took the load)
         boolean first = firstUp;
         double[] aim = aimFor(first);
-        if (t() > LAST_RELEASE_S || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
+        if ((!chassisOnly && t() > LAST_RELEASE_S) || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
         double[] here = red(follower.pose());
         if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0) {                                  // no zero-length leg
             double timeout = Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0);
             // QUALIS: a leg that runs late (blocked) gives up when the volley and PARK would no longer fit.
-            if (mode == Mode.QUALIS) timeout = Math.min(timeout, Math.max(0.5, AUTO_S - PARK_MARGIN_S - parkTravelS(aim) - VOLLEY_S - t()));
+            if (mode == Mode.QUALIS && !chassisOnly) timeout = Math.min(timeout, Math.max(0.5, AUTO_S - PARK_MARGIN_S - parkTravelS(aim) - VOLLEY_S - t()));
             travel(pose(aim), timeout);
             if (!fits(VOLLEY_S, aim)) return false;
         }
@@ -566,6 +641,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  fire and returns -1. Else returns the balls it believes it fired (0 if the flywheel did not dip). A path can end a
      *  few degrees off: at 1 m, 5 deg puts the ball ~9 cm aside, so the hold finishes the turn before the gate opens. */
     protected int volley(double[] aim, boolean first, boolean look, int balls) {
+        if (chassisOnly) return holdAim(aim, first, balls);
         if (t() > LAST_RELEASE_S) return 0;
         robot.shooter.setTargetRPM(first ? (volleys == 0 ? RPM_FIRST : RPM_FIRST_SETTLED) : RPM);
         Pose target = pose(aim);
@@ -678,6 +754,35 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return fired;
     }
 
+    /** Chassis only: the volley with no shooter, gate, intake or camera. Holds the aim pose until the robot has been on
+     *  it (AIM_IN, AIM_DEG) for SETTLE_S, at most the real volley's bound (SPINUP_S + TIP_SETTLE_S), then counts the
+     *  balls as if all `balls` had left: no flywheel dips here, and a volley that "fired nothing" would stop the belief
+     *  (the next volleys would go to the wrong CELL). Never reads a CELL down, so no fallback. */
+    private int holdAim(double[] aim, boolean first, int balls) {
+        if (!skipping) {
+            follower.hold(pose(aim));
+            ElapsedTime w = new ElapsedTime();
+            double settled = -1;
+            while (opModeIsActive() && w.seconds() < SPINUP_S + TIP_SETTLE_S) {
+                loop("aim");
+                double[] r = red(follower.pose());
+                double dh = Math.abs(Math.IEEEremainder(r[2] - aim[2], 360.0));
+                if (Math.hypot(r[0] - aim[0], r[1] - aim[1]) < AIM_IN && dh < AIM_DEG) {
+                    if (settled < 0) settled = w.seconds();
+                    if (w.seconds() - settled >= SETTLE_S) break;
+                } else settled = -1;
+            }
+        }
+        volleys++;
+        lastVolleyEnd = t();
+        int fired = Math.min(balls, carried), c = first ? 0 : 1;
+        firstUp = first;
+        inCell[c] += fired;
+        carried -= fired;
+        if (inCell[c] >= need[c]) countTip(c);
+        return fired;
+    }
+
     /** Watch for the CELL `c` (true = first) during the next pickup: every fresh camera frame from TIP_SETTLE_S after
      *  the last volley that shows >= UP_TAGS of that CELL's tags is timed (FLOWER far press pose: 4 of the second CELL's
      *  tags when it is up, none when it is down; sim). */
@@ -753,6 +858,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** The time half of worth(): the pickup's volley still opens before LAST_RELEASE_S (QUALIS: with PARK after it). */
     protected boolean inTime(double[] start, double workS, double[] end) {
+        if (chassisOnly) return true;
         double[] aim = aimFor(firstUp);
         double toVolley = travelS(red(follower.pose()), start) + workS + travelS(end, aim);
         return t() + toVolley + SETTLE_S + LOOK_S <= LAST_RELEASE_S && fits(toVolley + VOLLEY_S, aim);
@@ -774,6 +880,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** worth() for the GARDEN (garden()). From the first CELL's shot pose (R1's TIP 3) it uses the measured cycle,
      *  GARDEN_CYCLE_S, instead of the straight-line estimate, which was ~1 s long and skipped GARDENs that fit. */
     protected boolean worthGarden(int ballsComing) {
+        if (chassisOnly) return tipReachable(ballsComing);
         double[] here = red(follower.pose()), aim = aimFor(firstUp);
         if (firstUp && aim == SHOOT_FIRST && Math.hypot(here[0] - aim[0], here[1] - aim[1]) < 6.0)
             return t() + GARDEN_CYCLE_S <= LAST_RELEASE_S && fits(GARDEN_CYCLE_S + VOLLEY_S, aim) && tipReachable(ballsComing);
@@ -784,12 +891,13 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  heading, until the centre passes the stop coordinate (RED x if alongX, else RED y; dir +1 = passing it upward,
      *  -1 = downward), the robot stalls, or timeoutS; then dwell. */
     protected void creep(boolean alongX, double stopIn, int dir, double timeoutS) {
+        if (skipping) return;
         // Shed the speed the approach carries first: it reached the wall at ~0.9-1.1 m/s and stopped at ~40 m/s^2 (sim).
         follower.hold(follower.pose());
         ElapsedTime s = new ElapsedTime();
         while (opModeIsActive() && s.seconds() < SETTLE_MAX_S
                 && Math.hypot(follower.velocity().vx, follower.velocity().vy) > SETTLE_IN_PER_S) loop("settle");
-        robot.intake.intakeIn();
+        if (!chassisOnly) robot.intake.intakeIn();
         double[] target = red(follower.pose());
         double heading = Math.toRadians(target[2]);
         ElapsedTime w = new ElapsedTime(), still = new ElapsedTime();
@@ -874,8 +982,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
         travel(pose(pre), 1.5 * travelS(red(follower.pose()), pre) + 1.0);
         if (riseCell >= 0) riseFromT = t() + FLOWER_PULL_S - SHORT_WINDOW_S;
-        robot.intake.intakeIn();
+        if (!chassisOnly) robot.intake.intakeIn();
         carried = BALLS_PER_VOLLEY;
+        if (skipping) return;
         Pose press = pose(new double[]{at[0] + FLOWER_PRESS_PAST_IN * Math.cos(h), at[1] + FLOWER_PRESS_PAST_IN * Math.sin(h), at[2]});
         follower.follow(Paths.line(follower.pose(), press).constant(press));
         ElapsedTime w = new ElapsedTime();
