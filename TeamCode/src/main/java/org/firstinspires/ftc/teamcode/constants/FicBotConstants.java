@@ -52,10 +52,10 @@ public final class FicBotConstants {
         public static final double POD_COUNTS_PER_REV = 2000.0;    // [supuesto] goBILDA odometry pod
         /** Ideal pods: inches per count, the same for forward, strafe and (Pedro's convention) turn. */
         public static final double POD_INCHES_PER_COUNT = Math.PI * POD_WHEEL_DIAMETER_MM / 25.4 / POD_COUNTS_PER_REV;
-        // Directions [supuesto]; Pedro's ThreeWheelTuner sets them on the robot.
-        public static final double LEFT_ENCODER_DIRECTION = 1.0;    // Encoder.FORWARD
-        public static final double RIGHT_ENCODER_DIRECTION = 1.0;   // Encoder.FORWARD, measured 16-dec on shooter2 port (3-turn spin log 174512)
-        public static final double STRAFE_ENCODER_DIRECTION = -1.0; // Encoder.REVERSE
+        // Directions measured 16-dec with FicOdometryTest (push forward, push left, turn by hand: x, y, h must rise).
+        public static final double LEFT_ENCODER_DIRECTION = -1.0;   // Encoder.REVERSE, measured 16-dec: pushing forward and turning by hand
+        public static final double RIGHT_ENCODER_DIRECTION = -1.0;  // Encoder.REVERSE, measured 16-dec: pushing forward and turning by hand
+        public static final double STRAFE_ENCODER_DIRECTION = 1.0;  // Encoder.FORWARD, measured 16-dec: pushing to the left by hand
 
         private Odometry() {}
     }
