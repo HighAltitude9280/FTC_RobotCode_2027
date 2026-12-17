@@ -166,7 +166,7 @@ public final class FicBotConstants {
     }
 
     public static final class IntakeIndexer {
-        public static final String MOTOR_NAME = "intake";          // CH motor 2 (Barrera config)
+        public static final String MOTOR_NAME = "intake1";         // CH motor 2 (was "intake"; renamed with intake2, 16-dec, like shooter1/2)
         public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;   // [supuesto]
         /**
          * Second intake motor (Tupu, 16-dec, to try): CH motor port 3, named "intake2" in the hub config (it was
