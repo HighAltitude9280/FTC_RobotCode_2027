@@ -66,6 +66,27 @@ public final class FicBotConstants {
         public static final double RIGHT_ENCODER_DIRECTION = -1.0;  // Encoder.REVERSE, measured 16-dec: pushing forward and turning by hand
         public static final double STRAFE_ENCODER_DIRECTION = 1.0;  // Encoder.FORWARD, measured 16-dec: pushing to the left by hand
 
+        // FicImuLocalizer, from the 16-dec odometry tests on the robot (P2-P5). Every factor below was taken from a robot
+        // log replayed through ImuPodOdometry itself, not from Pedro's pose.
+        /** True distance / pod distance, forward pods. Measured 16-dec P4 (log 201244): 49.60 and 49.62 in for 50.00 in. */
+        public static final double FORWARD_POD_SCALE = 1.0079;
+        /**
+         * True distance / pod distance, strafe pod. Measured 16-dec P4 (log 201244): 49.93, 49.70, 49.54 and 49.57 in for
+         * 50.00 in against the wall, with the IMU's heading in the strafe pod's turn term (Pedro's pose, with the pods'
+         * heading there, read 1.15 % short).
+         */
+        public static final double STRAFE_POD_SCALE = 1.0063;
+        /** True turn / IMU turn. Measured 16-dec P3 (logs 194540, 194930): the IMU counts +0.74..+0.78 % on 10 turns each way. */
+        public static final double IMU_TURN_SCALE = 0.9925;
+        /**
+         * IMU yaw drift while the flywheels spin, deg/min, taken out of the heading. Measured 16-dec P2 (log 193001): -1.7
+         * deg/min, steady, robot still, flywheels at 2150 RPM for 58 s; gone when they stop. One point only: other speeds
+         * [supuesto] the same; re-measure (P2) after changing the flywheel motors.
+         */
+        public static final double FLYWHEEL_IMU_DRIFT_DEG_PER_MIN = -1.7;
+        /** Above this leader speed the flywheels count as spinning [supuesto: half the 2150 RPM where the drift was measured]. */
+        public static final double FLYWHEEL_ON_RPM = 1000.0;
+
         private Odometry() {}
     }
 

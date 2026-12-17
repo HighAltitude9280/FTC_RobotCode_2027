@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
-import com.pedropathing.revhub.localizers.ThreeWheelLocalizer;
+import com.pedropathing.localization.Localizer;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -17,7 +17,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
  * Fic Bot odometry check: drive robot-centric with gamepad 1 (left stick move, right stick turn) and read the pose the
- * three pods give through Pedro's localizer, from (0, 0, 0) at START. Inches and degrees, Pedro's frame.
+ * Fic's localizer gives (FicPedroConstants.localizer: pods for x and y, the IMU for heading), from (0, 0, 0) at START.
+ * Inches and degrees, Pedro's frame. (Logs before code commit "FicImuLocalizer" have Pedro's pods-only pose here.)
  * A = mark (writes a "mark" event to the log: press it with the robot still at each tape mark, Kanban 4.2).
  * B = flywheels on/off at {@link #SHOT_RPM}, to see the IMU and the pods with the shooter's vibration (robot still).
  * Dpad up/down = flywheel target +-250 RPM (1000-3000), to see whether the IMU's drift follows the flywheel speed.
@@ -35,7 +36,7 @@ public class FicOdometryTest extends LinearOpMode {
     @Override
     public void runOpMode() {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
-        ThreeWheelLocalizer odometry = FicPedroConstants.localizer(hardwareMap);   // after the container: pods own their ports' encoders
+        Localizer odometry = FicPedroConstants.localizer(hardwareMap);   // after the container: pods own their ports' encoders
         // Hub orientation from FicBotConstants (USB up, logo right). Still, pitch and roll must read ~0; if not, it is wrong.
         IMU imu = hardwareMap.get(IMU.class, FicBotConstants.Drivetrain.IMU_NAME);
         imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(FicBotConstants.Drivetrain.IMU_LOGO,
@@ -49,6 +50,11 @@ public class FicOdometryTest extends LinearOpMode {
                 .header("left_pod_y_in", FicBotConstants.Odometry.LEFT_POD_Y_IN)
                 .header("right_pod_y_in", FicBotConstants.Odometry.RIGHT_POD_Y_IN)
                 .header("strafe_pod_x_in", FicBotConstants.Odometry.STRAFE_POD_X_IN)
+                .header("localizer", odometry.getClass().getSimpleName())
+                .header("forward_pod_scale", FicBotConstants.Odometry.FORWARD_POD_SCALE)
+                .header("strafe_pod_scale", FicBotConstants.Odometry.STRAFE_POD_SCALE)
+                .header("imu_turn_scale", FicBotConstants.Odometry.IMU_TURN_SCALE)
+                .header("flywheel_imu_drift_deg_per_min", FicBotConstants.Odometry.FLYWHEEL_IMU_DRIFT_DEG_PER_MIN)
                 .header("encoder_dirs", FicBotConstants.Odometry.LEFT_ENCODER_DIRECTION + "/"
                         + FicBotConstants.Odometry.RIGHT_ENCODER_DIRECTION + "/"
                         + FicBotConstants.Odometry.STRAFE_ENCODER_DIRECTION);
@@ -61,8 +67,8 @@ public class FicOdometryTest extends LinearOpMode {
 
         try {
             waitForStart();
-            odometry.reset();
             imu.resetYaw();
+            odometry.reset();   // after resetYaw: the localizer takes the IMU's yaw now as its reference
             double lastYaw = 0.0, imuUnwrapped = 0.0;
             while (opModeIsActive()) {
                 robot.periodic();
