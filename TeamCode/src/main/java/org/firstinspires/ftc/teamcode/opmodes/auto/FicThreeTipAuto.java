@@ -625,6 +625,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         }
         double target_rpm = robot.shooter.getTargetRPM(), minRpm = target_rpm;
         robot.gate.open();
+        // Robot, 17-dec: opening the gate and pushing at once jammed the balls against the half-open gate (drops of
+        // 857-1071 rpm); the indexer waits FicAutoShoot.GATE_LEAD_S (Panels) with the gate opening, then pushes. The
+        // feed window below starts at the push.
+        robot.intake.stop();
+        ElapsedTime lead = new ElapsedTime();
+        while (opModeIsActive() && lead.seconds() < FicAutoShoot.GATE_LEAD_S) loop("lead");
         robot.intake.intakeIn();
         volleys++;
         // All of them: FEED_S. Fewer: close so the gate stops the next one (see GATE_PASS_S).
