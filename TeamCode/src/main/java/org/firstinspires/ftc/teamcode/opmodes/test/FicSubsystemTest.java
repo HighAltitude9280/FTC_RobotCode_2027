@@ -21,6 +21,8 @@ public class FicSubsystemTest extends LinearOpMode {
     public static double TEST_RPM = 2800.0;        // inside the twin's shot table (2620-2910 RPM)
     public static double INTAKE_IN_POWER = 1.0;    // both intake motors (intake1, intake2)
     public static double INTAKE_OUT_POWER = -0.6;
+    public static boolean INVERT_INTAKE1 = false;   // flip intake1 against its constant direction
+    public static boolean INVERT_INTAKE2 = false;   // flip intake2 against its constant direction
     public static double DRIVE_SCALE = 0.5;
 
     @Override
@@ -44,6 +46,7 @@ public class FicSubsystemTest extends LinearOpMode {
                 lastLb = gamepad1.left_bumper;
                 lastY = gamepad1.y;
 
+                robot.intake.setInverted(INVERT_INTAKE1, INVERT_INTAKE2);
                 if (gamepad1.right_bumper) robot.intake.setPower(INTAKE_IN_POWER);
                 else if (gamepad1.b) robot.intake.setPower(INTAKE_OUT_POWER);
                 else robot.intake.stop();
@@ -56,6 +59,7 @@ public class FicSubsystemTest extends LinearOpMode {
                 telemetry.addData("target rpm", "%.0f", shooterOn ? TEST_RPM : 0.0);
                 telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
                 telemetry.addData("intake in/out", "%.2f / %.2f", INTAKE_IN_POWER, INTAKE_OUT_POWER);
+                telemetry.addData("intake inverted 1/2", "%b / %b", INVERT_INTAKE1, INVERT_INTAKE2);
                 telemetry.addData("drive scale", "%.2f", DRIVE_SCALE);
                 telemetry.addData("rpm ok", robot.shooter.isAtTargetRPM());
                 telemetry.addData("ll", robot.limelight.isConnected());

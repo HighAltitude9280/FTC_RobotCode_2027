@@ -31,6 +31,11 @@ public class Intake {
         io.setIntakeMotorPower(power);
     }
 
+    /** Flip each intake motor against its configured direction (test OpModes tune it live in Panels). */
+    public void setInverted(boolean motor1, boolean motor2) {
+        io.setInverted(motor1, motor2);
+    }
+
     public void stop() {
         io.stop();
     }

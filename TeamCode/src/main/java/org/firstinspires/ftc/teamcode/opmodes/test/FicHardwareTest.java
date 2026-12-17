@@ -26,6 +26,8 @@ public class FicHardwareTest extends LinearOpMode {
     static final String[] DEVICES = {"lf", "lr", "rr", "rf", "shooter", "intake", "gate", "scoop"};
     public static double MAX_POWER = 0.5;
     public static double SHOOTER_TEST_RPM = 3000;
+    public static boolean INVERT_INTAKE1 = false;   // flip intake1 against its constant direction
+    public static boolean INVERT_INTAKE2 = false;   // flip intake2 against its constant direction
     static final String VOLTAGE_SENSOR = "Control Hub";
 
     @Override
@@ -59,6 +61,7 @@ public class FicHardwareTest extends LinearOpMode {
             hw.drivetrain.setMotorPowers(
                     device.equals("lf") ? power : 0, device.equals("rf") ? power : 0,
                     device.equals("lr") ? power : 0, device.equals("rr") ? power : 0);
+            hw.intakeIndexer.setInverted(INVERT_INTAKE1, INVERT_INTAKE2);
             hw.intakeIndexer.setIntakeMotorPower(device.equals("intake") ? power : 0);
             if (toggle && device.equals("shooter")) shooterOn = !shooterOn;
             if (toggle && device.equals("gate")) hw.gate.setOpen(!hw.gate.isOpen());
@@ -71,6 +74,7 @@ public class FicHardwareTest extends LinearOpMode {
             telemetry.addData("device", device);
             telemetry.addData("power", "%.2f", power);
             for (int i = 0; i < encoders.length; i++) telemetry.addData("enc " + encoderNames[i], encoders[i].getCurrentPosition());
+            telemetry.addData("intake inverted 1/2", "%b / %b", INVERT_INTAKE1, INVERT_INTAKE2);
             telemetry.addData("rpm", "%.0f", shooter.currentRPM);
             telemetry.addData("gate", hw.gate.isOpen());
             telemetry.addData("scoop", hw.scoop.isDeployed());
