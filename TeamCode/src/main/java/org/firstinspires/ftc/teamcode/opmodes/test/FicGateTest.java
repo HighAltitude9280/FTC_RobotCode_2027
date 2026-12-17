@@ -5,7 +5,6 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -23,72 +22,67 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 @Configurable   // Panels: DWELL_S
 @TeleOp(name = "Fic Gate Test", group = "Fic")
 public class FicGateTest extends LinearOpMode {
-    public static double DWELL_S = 0.6;
-    /** 0..1 spans 270 deg with the hub's default 600-2400 us pulses [inferido]. */
-    public static final double DEG_PER_UNIT = 270.0;
 
     @Override
     public void runOpMode() {
-        Servo servo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
-        PwmControl pwm = servo instanceof PwmControl ? (PwmControl) servo : null;
-        RunLog log = RunLog.open("FicGateTest", "event", "position", "pwm_on", "cycles");
+        Servo servo = hardwareMap.get(
+                Servo.class, FicBotConstants.Gate.SERVO_NAME);
+
+        PwmControl pwm = servo instanceof PwmControl
+                ? (PwmControl) servo : null;
+
+        if (pwm != null) pwm.setPwmDisable();
+
+        RunLog log = RunLog.open(
+                "FicGateTest", "event", "position", "pwm_on", "cycles");
+
         log.header("closed_position", FicBotConstants.Gate.CLOSED_POSITION)
-                .header("open_position", FicBotConstants.Gate.OPEN_POSITION)
-                .header("pwm_range_us", pwm == null ? "n/a" : pwm.getPwmRange().usPulseLower + "-" + pwm.getPwmRange().usPulseUpper);
-        telemetry.addLine("Fic Gate Test: mira la compuerta, la telemetria solo dice lo que se ordeno");
+           .header("open_position", FicBotConstants.Gate.OPEN_POSITION);
+
+        double pos = Double.NaN;
+        boolean lastX = false;
+        boolean lastY = false;
+
+        telemetry.addLine("TRIANGULO: ABRIR | CUADRADO: CERRAR");
         telemetry.addData("log", log.fileName());
         telemetry.update();
-        waitForStart();
 
-        double pos = FicBotConstants.Gate.CLOSED_POSITION;
-        servo.setPosition(pos);
-        boolean cycling = false, pwmOn = true, openNext = true;
-        int cycles = 0;
-        ElapsedTime cycleClock = new ElapsedTime();
-        boolean lUp = false, lDown = false, lLeft = false, lRight = false, lA = false, lB = false, lX = false, lY = false;
         try {
+            waitForStart();
+
             while (opModeIsActive()) {
-                String event = "";
-                double before = pos;
-                if (gamepad1.dpad_up && !lUp) pos += 0.05;
-                if (gamepad1.dpad_down && !lDown) pos -= 0.05;
-                if (gamepad1.dpad_right && !lRight) pos += 0.01;
-                if (gamepad1.dpad_left && !lLeft) pos -= 0.01;
-                if (gamepad1.a && !lA) { pos = FicBotConstants.Gate.CLOSED_POSITION; cycling = false; }
-                if (gamepad1.b && !lB) { pos = FicBotConstants.Gate.OPEN_POSITION; cycling = false; }
-                if (gamepad1.x && !lX) { cycling = !cycling; cycleClock.reset(); event = cycling ? "cycle_on" : "cycle_off"; }
-                if (gamepad1.y && !lY) {
-                    pwmOn = !pwmOn;
-                    if (pwm != null) { if (pwmOn) pwm.setPwmEnable(); else pwm.setPwmDisable(); }
-                    event = pwmOn ? "pwm_on" : "pwm_off";
-                }
-                lUp = gamepad1.dpad_up; lDown = gamepad1.dpad_down; lLeft = gamepad1.dpad_left; lRight = gamepad1.dpad_right;
-                lA = gamepad1.a; lB = gamepad1.b; lX = gamepad1.x; lY = gamepad1.y;
 
-                if (cycling && cycleClock.seconds() >= DWELL_S) {
-                    cycleClock.reset();
-                    pos = openNext ? FicBotConstants.Gate.OPEN_POSITION : FicBotConstants.Gate.CLOSED_POSITION;
-                    if (!openNext) cycles++;
-                    openNext = !openNext;
-                }
-                pos = Math.max(0.0, Math.min(1.0, pos));
-                if (pos != before) {
+                boolean open = gamepad1.y && !lastY && !gamepad1.x;
+                boolean close = gamepad1.x && !lastX && !gamepad1.y;
+
+                if (open || close) {
+                    pos = open
+                            ? FicBotConstants.Gate.OPEN_POSITION
+                            : FicBotConstants.Gate.CLOSED_POSITION;
+
+                    pos = Math.max(0.0, Math.min(1.0, pos));
+
                     servo.setPosition(pos);
-                    if (event.isEmpty()) event = "set";
-                }
-                log.row(event, pos, pwmOn ? 1 : 0, cycles);
+                    if (pwm != null) pwm.setPwmEnable();
 
-                telemetry.addData("ordenada", "%.2f  (~%.0f deg) [no es medida]", pos, pos * DEG_PER_UNIT);
-                telemetry.addData("cerrada / abierta", "%.2f / %.2f  (A / B, Panels)", FicBotConstants.Gate.CLOSED_POSITION,
+                    log.row(open ? "open" : "close", pos, 1, 0);
+                }
+
+                lastX = gamepad1.x;
+                lastY = gamepad1.y;
+
+                telemetry.addData("OPEN", "%.3f",
                         FicBotConstants.Gate.OPEN_POSITION);
-                telemetry.addData("ciclos", "%d %s (X)", cycles, cycling ? "corriendo" : "parado");
-                telemetry.addData("PWM", pwm == null ? "sin PwmControl" : pwmOn ? "prendido (Y apaga)" : "APAGADO: servo suelto");
-                telemetry.addData("rango PWM", pwm == null ? "n/a" : String.format("%.0f-%.0f us",
-                        pwm.getPwmRange().usPulseLower, pwm.getPwmRange().usPulseUpper));
-                telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
+                telemetry.addData("CLOSED", "%.3f",
+                        FicBotConstants.Gate.CLOSED_POSITION);
+                telemetry.addData("COMANDO", "%.3f", pos);
+                telemetry.addData("log", log.fileName());
+
                 telemetry.update();
+                idle();
             }
         } finally {
+            if (pwm != null) pwm.setPwmDisable();
             log.close();
         }
     }
