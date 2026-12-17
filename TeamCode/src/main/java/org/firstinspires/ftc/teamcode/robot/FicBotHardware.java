@@ -49,7 +49,8 @@ public class FicBotHardware {
                         FicBotConstants.Shooter.LEADER_NAME,
                         FicBotConstants.Shooter.FOLLOWER_NAME);
 
-        intakeIndexer = new IntakeIndexerMotorIO(hardwareMap, FicBotConstants.IntakeIndexer.MOTOR_NAME);
+        intakeIndexer = new IntakeIndexerMotorIO(hardwareMap, FicBotConstants.IntakeIndexer.MOTOR_NAME,
+                FicBotConstants.IntakeIndexer.MOTOR2_NAME, FicBotConstants.IntakeIndexer.MOTOR2_DIRECTION);
         gate = new ServoGateIO(hardwareMap, FicBotConstants.Gate.SERVO_NAME);
         scoop = dualScoop
                 ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME,

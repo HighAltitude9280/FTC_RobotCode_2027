@@ -166,8 +166,16 @@ public final class FicBotConstants {
     }
 
     public static final class IntakeIndexer {
-        public static final String MOTOR_NAME = "intake";          // EH motor 3 (its encoder port carries the strafe pod)
+        public static final String MOTOR_NAME = "intake";          // CH motor 2 (Barrera config)
         public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;   // [supuesto]
+        /**
+         * Second intake motor (Tupu, 16-dec, to try): CH motor port 3, the one with no motor until now. Its config name
+         * stays "odoStrafe" because its encoder port carries the strafe pod, so no Driver Station config change is
+         * needed. Power only: never change its run mode (Pedro's Encoder sets RUN_WITHOUT_ENCODER for the pod).
+         */
+        public static final String MOTOR2_NAME = "odoStrafe";
+        /** The two motors face each other (Tupu, 16-dec: "van encontrados"), so the second turns the other way. */
+        public static final DcMotorSimple.Direction MOTOR2_DIRECTION = DcMotorSimple.Direction.REVERSE;
         public static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
         public static final double IN_POWER = 1.0;                 // [supuesto]
         public static final double OUT_POWER = -0.6;               // [supuesto] operator unjam
