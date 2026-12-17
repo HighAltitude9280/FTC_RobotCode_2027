@@ -4,6 +4,7 @@ import com.pedropathing.revhub.localizers.ThreeWheelLocalizer;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -18,7 +19,9 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * Fic Bot odometry check: drive robot-centric with gamepad 1 (left stick move, right stick turn) and read the pose the
  * three pods give through Pedro's localizer, from (0, 0, 0) at START. Inches and degrees, Pedro's frame.
  * A = mark (writes a "mark" event to the log: press it with the robot still at each tape mark, Kanban 4.2).
- * The Control Hub IMU's yaw goes in the log too (imu_deg, unwrapped), the reference for the pods' heading in a spin.
+ * The Control Hub IMU's yaw goes in the log too (imu_deg, unwrapped), the reference for the pods' heading in a spin,
+ * and so do the raw counts of the three pods (enc_l, enc_r, enc_s, before the direction signs in the header), so the
+ * pods-only, IMU and fused headings can be compared offline from the same run.
  * Every loop goes to a {@link RunLog} (file name on the telemetry; the APK's commit and the pod constants in its header).
  */
 @TeleOp(name = "Fic Odometry Test", group = "Fic")
@@ -27,12 +30,15 @@ public class FicOdometryTest extends LinearOpMode {
     public void runOpMode() {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
         ThreeWheelLocalizer odometry = FicPedroConstants.localizer(hardwareMap);   // after the container: pods own their ports' encoders
-        // Hub orientation [supuesto]: logo up, USB backward. Only the yaw is used; pitch and roll show if it is wrong.
-        IMU imu = hardwareMap.get(IMU.class, "imu");
-        imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD)));
+        // Hub orientation from FicBotConstants (USB up, logo right). Still, pitch and roll must read ~0; if not, it is wrong.
+        IMU imu = hardwareMap.get(IMU.class, FicBotConstants.Drivetrain.IMU_NAME);
+        imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(FicBotConstants.Drivetrain.IMU_LOGO,
+                FicBotConstants.Drivetrain.IMU_USB)));
+        DcMotorEx encL = hardwareMap.get(DcMotorEx.class, FicBotConstants.Odometry.LEFT_ENCODER_NAME);
+        DcMotorEx encR = hardwareMap.get(DcMotorEx.class, FicBotConstants.Odometry.RIGHT_ENCODER_NAME);
+        DcMotorEx encS = hardwareMap.get(DcMotorEx.class, FicBotConstants.Odometry.STRAFE_ENCODER_NAME);
         RunLog log = RunLog.open("FicOdometryTest", "event", "marks", "x_in", "y_in", "h_deg", "drive_y", "drive_x",
-                "turn", "imu_deg", "imu_pitch", "imu_roll");
+                "turn", "imu_deg", "imu_pitch", "imu_roll", "enc_l", "enc_r", "enc_s");
         log.header("pod_inches_per_count", FicBotConstants.Odometry.POD_INCHES_PER_COUNT)
                 .header("left_pod_y_in", FicBotConstants.Odometry.LEFT_POD_Y_IN)
                 .header("right_pod_y_in", FicBotConstants.Odometry.RIGHT_POD_Y_IN)
@@ -68,13 +74,16 @@ public class FicOdometryTest extends LinearOpMode {
                 lastYaw = yaw;
                 log.row(event, marks, odometry.state().pose().x(), odometry.state().pose().y(),
                         Math.toDegrees(odometry.state().pose().heading()), dy, dx, turn, imuUnwrapped,
-                        ypr.getPitch(AngleUnit.DEGREES), ypr.getRoll(AngleUnit.DEGREES));
+                        ypr.getPitch(AngleUnit.DEGREES), ypr.getRoll(AngleUnit.DEGREES),
+                        encL.getCurrentPosition(), encR.getCurrentPosition(), encS.getCurrentPosition());
                 if (!event.isEmpty()) log.flush();
 
                 telemetry.addData("odo x", "%.3f", odometry.state().pose().x());
                 telemetry.addData("odo y", "%.3f", odometry.state().pose().y());
                 telemetry.addData("odo h", "%.3f", Math.toDegrees(odometry.state().pose().heading()));
                 telemetry.addData("imu h (unwrapped)", "%.1f", imuUnwrapped);
+                telemetry.addData("imu pitch / roll (~0 if mounted right)", "%.1f / %.1f",
+                        ypr.getPitch(AngleUnit.DEGREES), ypr.getRoll(AngleUnit.DEGREES));
                 telemetry.addData("marks", marks);
                 telemetry.addData("log", log.error() == null ? log.fileName() : "OFF: " + log.error());
                 telemetry.update();

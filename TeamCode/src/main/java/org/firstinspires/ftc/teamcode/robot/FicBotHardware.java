@@ -39,7 +39,9 @@ public class FicBotHardware {
                         FicBotConstants.Drivetrain.FRONT_RIGHT_NAME,
                         FicBotConstants.Drivetrain.BACK_LEFT_NAME,
                         FicBotConstants.Drivetrain.BACK_RIGHT_NAME,
-                        FicBotConstants.Drivetrain.IMU_NAME);
+                        FicBotConstants.Drivetrain.IMU_NAME,
+                        FicBotConstants.Drivetrain.IMU_LOGO,
+                        FicBotConstants.Drivetrain.IMU_USB);
 
         shooter =
                 new TwinMotorShooterIO(

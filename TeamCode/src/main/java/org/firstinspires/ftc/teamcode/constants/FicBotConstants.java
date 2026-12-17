@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.constants;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
@@ -20,6 +21,14 @@ public final class FicBotConstants {
         public static final String BACK_RIGHT_NAME = "rr";   // CH motor 2
         public static final String FRONT_RIGHT_NAME = "rf";  // CH motor 3
         public static final String IMU_NAME = "imu";
+        /**
+         * Control Hub mounting: USB up, logo facing right (Joaquin, 16-dec). Declared logo-up, the IMU read a pitch of
+         * -86 deg and split the heading between yaw and roll. Check on the robot: still, pitch and roll read ~0.
+         */
+        public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO =
+                RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
+        public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB =
+                RevHubOrientationOnRobot.UsbFacingDirection.UP;
         public static final double MOTOR_FREE_RPM = 435.0;   // [supuesto] until Fic confirms the drive reduction
 
         /** Normal and precision speed scales (Driver 1 sticks). */

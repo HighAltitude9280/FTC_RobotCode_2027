@@ -16,6 +16,7 @@ public class MecanumDrivetrainIO implements DrivetrainIO {
     private final DcMotorEx backRight;
     private final IMU imu;
 
+    /** v1 robot: hub logo up, USB left. */
     public MecanumDrivetrainIO(
             HardwareMap hardwareMap,
             String frontLeftName,
@@ -23,6 +24,19 @@ public class MecanumDrivetrainIO implements DrivetrainIO {
             String backLeftName,
             String backRightName,
             String imuName) {
+        this(hardwareMap, frontLeftName, frontRightName, backLeftName, backRightName, imuName,
+                RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.LEFT);
+    }
+
+    public MecanumDrivetrainIO(
+            HardwareMap hardwareMap,
+            String frontLeftName,
+            String frontRightName,
+            String backLeftName,
+            String backRightName,
+            String imuName,
+            RevHubOrientationOnRobot.LogoFacingDirection imuLogo,
+            RevHubOrientationOnRobot.UsbFacingDirection imuUsb) {
         frontLeft = hardwareMap.get(DcMotorEx.class, frontLeftName);
 
         frontRight = hardwareMap.get(DcMotorEx.class, frontRightName);
@@ -57,9 +71,7 @@ public class MecanumDrivetrainIO implements DrivetrainIO {
 
         IMU.Parameters parameters =
                 new IMU.Parameters(
-                        new RevHubOrientationOnRobot(
-                                RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                                RevHubOrientationOnRobot.UsbFacingDirection.LEFT));
+                        new RevHubOrientationOnRobot(imuLogo, imuUsb));
 
         imu.initialize(parameters);
         imu.resetYaw();
