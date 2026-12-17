@@ -46,7 +46,7 @@ public final class FicBotConstants {
     public static final class Odometry {
         public static final String LEFT_ENCODER_NAME = "lf";       // CH encoder port 0 (Barrera config)
         public static final String RIGHT_ENCODER_NAME = "shooter2"; // EH encoder port 3 (Barrera config; measured 16-dec)
-        public static final String STRAFE_ENCODER_NAME = "odoStrafe"; // CH encoder port 3: a name with no motor in the Barrera config
+        public static final String STRAFE_ENCODER_NAME = "intake2"; // CH encoder port 3: the 2nd intake motor's port (16-dec), like lf and shooter2
 
         // Pod geometry, inches, Pedro's robot frame (x forward, y left), origin at the centre of the 4 drive wheels.
         // [inferido] 16-dic: the pods are not in Fic's CAD; placed with goBILDA's official pod STEP (3110-0001-0002)
@@ -169,11 +169,11 @@ public final class FicBotConstants {
         public static final String MOTOR_NAME = "intake";          // CH motor 2 (Barrera config)
         public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;   // [supuesto]
         /**
-         * Second intake motor (Tupu, 16-dec, to try): CH motor port 3, the one with no motor until now. Its config name
-         * stays "odoStrafe" because its encoder port carries the strafe pod, so no Driver Station config change is
-         * needed. Power only: never change its run mode (Pedro's Encoder sets RUN_WITHOUT_ENCODER for the pod).
+         * Second intake motor (Tupu, 16-dec, to try): CH motor port 3, named "intake2" in the hub config (it was
+         * "odoStrafe", a name with no motor). Its encoder port carries the strafe pod (Odometry.STRAFE_ENCODER_NAME).
+         * Power only: never change its run mode (Pedro's Encoder sets RUN_WITHOUT_ENCODER for the pod).
          */
-        public static final String MOTOR2_NAME = "odoStrafe";
+        public static final String MOTOR2_NAME = "intake2";
         /** The two motors face each other (Tupu, 16-dec: "van encontrados"), so the second turns the other way. */
         public static final DcMotorSimple.Direction MOTOR2_DIRECTION = DcMotorSimple.Direction.REVERSE;
         public static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
