@@ -3,7 +3,10 @@ package org.firstinspires.ftc.teamcode.opmodes.auto;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.subsystems.limelight.LimelightIOInputs;
 import org.firstinspires.ftc.teamcode.util.RunLog;
+
+import java.util.Locale;
 
 /**
  * R1 by segments, chassis only: the same route, poses and paths as FicThreeTipAutoR1 (its route() runs unchanged),
@@ -31,6 +34,11 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * Log (RunLog): the header has the build commit, alliance, field and its correction, partner and first segment; one
  * row per segment end ("end") and per A press ("continue"), and one "stopped" row if it is stopped first, poses in field inches (Pedro, origin at the red
  * audience-side corner) and headings in degrees.
+ *
+ * Camera log (second RunLog, FicR1TramosCam{Red,Blue}): the Limelight keeps polling (robot.periodic) though nothing
+ * acts on it; one row per control loop with the segment, the believed pose and every tag 30-45 in view (tx/ty/ta), the
+ * frame's age and the MegaTag poses, so the tags at each aim pose can be read against the pose the robot believed. At
+ * every segment end the Limelight also saves a snapshot named "tramos_<k>_<segment>" (an HTTP call, only while paused).
  */
 public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
     /** R1's segments, by its step names, in the order the route runs them. */
@@ -40,7 +48,10 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
      *  side wall gives 8.45 in, LZ_STOP_X_IN's note). */
     static final double WALL_CONTACT_IN = START[1];
 
-    private RunLog log;
+    private RunLog log, cam;
+    private double lastFrameMs = Double.NaN;
+    /** First CELL tag id and how many (30-45), as FicLimelightLog. */
+    static final int FIRST_TAG = 30, N_TAGS = 16;
     /** First segment run (0 = all), the one running (-1 = none yet, or skipped) and when it started (route clock). */
     private int startSeg = 0, running = -1;
     private double segStartS = 0.0;
@@ -59,10 +70,23 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
         layout = Layout.ROW;
         log = RunLog.open("FicR1Tramos" + (isBlue() ? "Blue" : "Red"), "event", "segment", "target_x_in",
                 "target_y_in", "target_h_deg", "x_in", "y_in", "h_deg", "seg_s", "route_s");
+        String[] cols = new String[13 + 3 * N_TAGS + 9];
+        int c = 0;
+        for (String n : new String[]{"what", "segment", "paused", "x_in", "y_in", "h_deg", "route_s", "connected",
+                "valid", "new_frame", "staleness_ms", "capture_lat_ms", "targeting_lat_ms"}) cols[c++] = n;
+        for (int k = 0; k < N_TAGS; k++) {
+            cols[c++] = "tx_" + (FIRST_TAG + k);
+            cols[c++] = "ty_" + (FIRST_TAG + k);
+            cols[c++] = "ta_" + (FIRST_TAG + k);
+        }
+        for (String n : new String[]{"n_tags", "mt1_x_m", "mt1_y_m", "mt1_yaw_deg", "mt2_x_m", "mt2_y_m",
+                "mt2_yaw_deg", "mt_tags", "note"}) cols[c++] = n;
+        cam = RunLog.open("FicR1TramosCam" + (isBlue() ? "Blue" : "Red"), cols);
         try {
             super.runOpMode();
         } finally {
             log.close();
+            cam.close();
         }
     }
 
@@ -157,15 +181,16 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
 
     @Override
     protected void endSegments() {
-        if (!stopCheck() && running >= 0) record("end");
+        if (!stopCheck() && running >= 0) { record("end"); snapshot(); }
         log.flush();
+        cam.flush();
     }
 
     /** After STOP (by hand, or the Driver Station's 30 s timer): one "stopped" row for the segment that was running or
      *  paused, then no more rows (the route unwinds without moving). True once stopped. */
     private boolean stopCheck() {
         if (opModeIsActive()) return false;
-        if (!stopped && running >= 0) { record("stopped"); log.flush(); }
+        if (!stopped && running >= 0) { record("stopped"); log.flush(); cam.flush(); }
         stopped = true;
         return true;
     }
@@ -176,6 +201,7 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
         log.flush();
         follower.hold(follower.pose());
         paused = true;
+        snapshot();
         ElapsedTime p = new ElapsedTime();
         boolean released = !gamepad1.a;
         while (opModeIsActive()) {
@@ -187,6 +213,68 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
         pausedS += p.seconds();
         paused = false;
         record("continue");
+    }
+
+    /** The base loop, then one camera row. */
+    @Override
+    protected void loop(String what) {
+        super.loop(what);
+        camRow(what, "");
+    }
+
+    private void camRow(String what, String note) {
+        LimelightIOInputs in = robot.limelight.getInputs();
+        boolean newFrame = in.hasResult && in.frameTimestampMs != lastFrameMs;
+        if (in.hasResult) lastFrameMs = in.frameTimestampMs;
+        Object[] row = new Object[13 + 3 * N_TAGS + 9];
+        Pose r = follower.pose();
+        int c = 0;
+        row[c++] = what;
+        row[c++] = running >= 0 ? SEGMENTS[running] : "";
+        row[c++] = paused ? 1 : 0;
+        row[c++] = r.x();
+        row[c++] = r.y();
+        row[c++] = Math.toDegrees(r.heading());
+        row[c++] = t();
+        row[c++] = in.connected ? 1 : 0;
+        row[c++] = in.hasResult ? 1 : 0;
+        row[c++] = newFrame ? 1 : 0;
+        row[c++] = in.stalenessMs;
+        row[c++] = in.captureLatencyMs;
+        row[c++] = in.targetingLatencyMs;
+        Object[] tags = new Object[3 * N_TAGS];
+        java.util.Arrays.fill(tags, "");
+        for (int k = 0; k < in.tagIds.length; k++) {
+            int i = in.tagIds[k] - FIRST_TAG;
+            if (i < 0 || i >= N_TAGS) continue;
+            tags[3 * i] = in.tagTxDeg[k];
+            tags[3 * i + 1] = in.tagTyDeg[k];
+            tags[3 * i + 2] = k < in.tagAreaPercent.length ? in.tagAreaPercent[k] : "";
+        }
+        for (Object o : tags) row[c++] = o;
+        row[c++] = in.tagIds.length;
+        row[c++] = in.hasBotposeMt1 ? (Object) in.botposeMt1XMeters : "";
+        row[c++] = in.hasBotposeMt1 ? (Object) in.botposeMt1YMeters : "";
+        row[c++] = in.hasBotposeMt1 ? (Object) in.botposeMt1YawDeg : "";
+        row[c++] = in.hasBotpose ? (Object) in.botposeXMeters : "";
+        row[c++] = in.hasBotpose ? (Object) in.botposeYMeters : "";
+        row[c++] = in.hasBotpose ? (Object) in.botposeYawDeg : "";
+        row[c++] = in.botposeTagCount;
+        row[c] = note;
+        cam.row(row);
+    }
+
+    /** Snapshot on the Limelight at a segment end (while paused: it is an HTTP call), noted in the camera log. */
+    private void snapshot() {
+        String name = String.format(Locale.US, "tramos_%d_%s", running + 1, SEGMENTS[running].replace(' ', '_'));
+        boolean ok = false;
+        try {
+            ok = robot.hardware.limelight.captureSnapshot(name);
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        camRow("snapshot", name + (ok ? " ok" : " FAILED"));
+        cam.flush();
     }
 
     private void record(String event) {
@@ -205,5 +293,6 @@ public abstract class FicR1Tramos extends FicThreeTipAutoR1 {
         telemetry.addData("believed", FicStartCorrection.describe(r.x(), r.y(), Math.toDegrees(r.heading())));
         telemetry.addData("field", FicStartCorrection.summary());
         telemetry.addData("log", log.error() == null ? log.fileName() : "off: " + log.error());
+        telemetry.addData("cam log", cam.error() == null ? cam.fileName() : "off: " + cam.error());
     }
 }
