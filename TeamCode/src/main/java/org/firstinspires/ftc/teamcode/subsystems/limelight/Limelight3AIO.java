@@ -32,7 +32,9 @@ public class Limelight3AIO implements LimelightIO {
             inputs.tagIds = new int[0];
             inputs.tagTxDeg = new double[0];
             inputs.tagTyDeg = new double[0];
+            inputs.tagAreaPercent = new double[0];
             inputs.hasBotpose = false;
+            inputs.hasBotposeMt1 = false;
             inputs.botposeTagCount = 0;
             return;
         }
@@ -50,11 +52,13 @@ public class Limelight3AIO implements LimelightIO {
         inputs.tagIds = new int[n];
         inputs.tagTxDeg = new double[n];
         inputs.tagTyDeg = new double[n];
+        inputs.tagAreaPercent = new double[n];
         for (int k = 0; k < n; k++) {
             LLResultTypes.FiducialResult t = tags.get(k);
             inputs.tagIds[k] = t.getFiducialId();
             inputs.tagTxDeg[k] = t.getTargetXDegrees();
             inputs.tagTyDeg[k] = t.getTargetYDegrees();
+            inputs.tagAreaPercent[k] = t.getTargetArea();
         }
 
         Pose3D pose = result.getBotpose_MT2();
@@ -67,6 +71,22 @@ public class Limelight3AIO implements LimelightIO {
             inputs.botposeYMeters = p.y;
             inputs.botposeYawDeg = pose.getOrientation().getYaw(AngleUnit.DEGREES);
         }
+        Pose3D mt1 = result.getBotpose();
+        inputs.hasBotposeMt1 = mt1 != null && inputs.botposeTagCount > 0;
+        if (inputs.hasBotposeMt1) {
+            Position p = mt1.getPosition().toUnit(DistanceUnit.METER);
+            inputs.botposeMt1XMeters = p.x;
+            inputs.botposeMt1YMeters = p.y;
+            inputs.botposeMt1YawDeg = mt1.getOrientation().getYaw(AngleUnit.DEGREES);
+        }
+    }
+
+    /**
+     * Saves the current camera frame on the Limelight under {@code name} (SDK 12 {@code Limelight3A.captureSnapshot});
+     * it is an HTTP call to the camera, so use it only from test OpModes, never in a control loop.
+     */
+    public boolean captureSnapshot(String name) {
+        return limelight.captureSnapshot(name);
     }
 
     @Override
