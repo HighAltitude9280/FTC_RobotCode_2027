@@ -288,13 +288,17 @@ public final class FicBotConstants {
         public static double DEPLOY_S = 0.6;
         /** Pala B: 173.7 deg at 0.25 s/60 deg = 0.72 s, plus margin [supuesto]. */
         public static double DEPLOY_DUAL_S = 0.8;
-        /** Keep pushing against the FLOWER after reaching it, at a light power (no wheel spin) [supuesto]. */
-        public static double PUSH_S = 0.8;
-        public static double PUSH_POWER = 0.10;
+        /** Keep pushing against the FLOWER after the soft contact. Full power, 1.2 s, as the calibrated FLOWER twin's
+         *  maneuver (pala v9: push 1.0 for 1.2 s); in the full-match twin with the pala's physics the AUTO then gets
+         *  the 4 POLLEN in 37/38 FLOWERs (0.6: 32/38, 0.3: 32/38; the old 0.10 for 0.8 s with 2 unjams: 17/19 but too
+         *  slow for the far FLOWER) [inferido, twin]. The
+         *  contact itself stays soft (CONTACT_POWER). */
+        public static double PUSH_S = 1.2;
+        public static double PUSH_POWER = 1.0;
         /** Unjam: back off this far and drive in again, this many times [supuesto]. */
         public static boolean UNJAM = true;
         public static double UNJAM_BACK_M = 0.05;
-        public static int UNJAM_TIMES = 2;
+        public static int UNJAM_TIMES = 1;     // one back-and-in: 2 cost the far FLOWER in the AUTO (twin)
         /**
          * Back out this far before raising the pala. Down, the bar reaches ~0.16 m past the front and slides into the
          * FLOWER's Retrieval Opening; raised there, it hooks the underside of the middle ring (97 mm up) and the servo
@@ -308,10 +312,10 @@ public final class FicBotConstants {
         /** Power of the back-out and of the collect leg. */
         public static double BACK_POWER = 0.30;
         /** Collect: after raising the pala, drive back in with the intake this much past the back-out [supuesto]. */
-        public static boolean COLLECT = true;
+        public static boolean COLLECT = false; // the twin got as many with it off (37/38) and 1.5 s faster
         public static double COLLECT_EXTRA_S = 0.3;
         /** Keep the intake running after the pala goes up, for the last POLLEN in the mouth [supuesto]. */
-        public static double TAIL_S = 1.0;
+        public static double TAIL_S = 0.0;     // the AUTO's next leg keeps nothing in the mouth: 0 (twin)
 
         // ---- AUTO (FicThreeTipAuto.pull()): from the pre point 8 in before the FLOWER, all at CONTACT_POWER, then ----
         // ---- PUSH_POWER until the pull time ends. APPROACH_POWER is not used there: the pre point is already close. ----
