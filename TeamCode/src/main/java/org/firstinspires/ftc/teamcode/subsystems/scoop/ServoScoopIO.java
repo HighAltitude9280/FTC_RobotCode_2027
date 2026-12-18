@@ -5,23 +5,23 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 
-/** One servo (pala A) or two facing each other (pala B, the right one reversed), driven to the same position. */
+/**
+ * One servo (pala A) or two facing each other (pala B, the right one reversed), driven to the same position.
+ * The positions are read from {@link FicBotConstants.Scoop} on every deploy/stow, so a Panels change applies on the
+ * next LB (pala A: STOWED/DEPLOYED_POSITION; pala B: DUAL_STOWED/DUAL_DEPLOYED_POSITION).
+ */
 public class ServoScoopIO implements ScoopIO {
     private final Servo servo;
     private final Servo right;
-    private final double stowed, deployed;
     private boolean isDeployed = false;
     private double position;
 
     public ServoScoopIO(HardwareMap hardwareMap, String servoName) {
-        this(hardwareMap, servoName, null,
-                FicBotConstants.Scoop.STOWED_POSITION, FicBotConstants.Scoop.DEPLOYED_POSITION);
+        this(hardwareMap, servoName, null);
     }
 
-    /** rightName null = one servo. */
-    public ServoScoopIO(HardwareMap hardwareMap, String servoName, String rightName, double stowed, double deployed) {
-        this.stowed = stowed;
-        this.deployed = deployed;
+    /** rightName null = one servo (pala A); otherwise pala B with both servos. */
+    public ServoScoopIO(HardwareMap hardwareMap, String servoName, String rightName) {
         servo = hardwareMap.get(Servo.class, servoName);
         if (rightName != null) {
             right = hardwareMap.get(Servo.class, rightName);
@@ -35,7 +35,11 @@ public class ServoScoopIO implements ScoopIO {
     @Override
     public void setDeployed(boolean deployed) {
         this.isDeployed = deployed;
-        position = deployed ? this.deployed : stowed;
+        if (right != null) {
+            position = deployed ? FicBotConstants.Scoop.DUAL_DEPLOYED_POSITION : FicBotConstants.Scoop.DUAL_STOWED_POSITION;
+        } else {
+            position = deployed ? FicBotConstants.Scoop.DEPLOYED_POSITION : FicBotConstants.Scoop.STOWED_POSITION;
+        }
         servo.setPosition(position);
         if (right != null) right.setPosition(position);
     }

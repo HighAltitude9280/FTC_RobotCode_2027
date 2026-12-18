@@ -53,8 +53,7 @@ public class FicBotHardware {
                 FicBotConstants.IntakeIndexer.MOTOR2_NAME, FicBotConstants.IntakeIndexer.MOTOR2_DIRECTION);
         gate = new ServoGateIO(hardwareMap, FicBotConstants.Gate.SERVO_NAME);
         scoop = dualScoop
-                ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME,
-                        FicBotConstants.Scoop.DUAL_STOWED_POSITION, FicBotConstants.Scoop.DUAL_DEPLOYED_POSITION)
+                ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME)
                 : new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME);
         limelight = new Limelight3AIO(hardwareMap, FicBotConstants.Limelight.NAME);
     }
