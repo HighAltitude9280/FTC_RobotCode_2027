@@ -47,8 +47,8 @@ public class FicAutoShoot {
 
     public static final int[] RED_TAGS_A = {34, 35, 36, 37}, RED_TAGS_B = {30, 31, 32, 33};
     public static final int[] BLUE_TAGS_A = {42, 43, 44, 45}, BLUE_TAGS_B = {38, 39, 40, 41};
-    /** Burst RPM [twin: one RPM for both CELLs from ~1.0-1.1 m, the AUTO's]. */
-    public static double RPM = 2030.0;
+    /** Front-shot target: 19 of 24 POLLEN landed at 2200 RPM in FicShotTest on Dec 17; distance was not measured. */
+    public static double RPM = 2200.0;
     /** RPM by distance (Kanban 2.5) instead of {@link #RPM}. Off until eta is measured on the robot (Joaquin, 14-dic). */
     public static boolean USE_RPM_TABLE = false;
     /** Distance (m, shooter to the raised CELL) -> RPM that scores [twin: the shot-table sweep, real
