@@ -136,14 +136,17 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** Flywheel speed for the volleys at the second CELL (SHOOT_SECOND), the flywheel settled. Twin with the
      *  measured shot (17-dec), the whole R1 AUTO from the 1.10 m spot, 50 QUALIS runs per value (RPM_FIRST 2140): at least 2 TIPs in 30 at
      *  2160, 45 at 2180, 38 at 2200. TIP 2 needs all 8 POLLEN in, and the one lost is mostly the last into a nearly full
-     *  CELL [twin; the launch spread is supuesto, recalibrate on the robot]. */
-    static final double RPM = 2180.0;
+     *  CELL [twin; the launch spread is supuesto, recalibrate on the robot]. 18-dec: with paced volleys, the flywheel
+     *  fitted to the robot's 17-dec logs and the indexer feeding, R1 Solo, 50 runs per group (2 eta x 2 alliances, worst
+     *  group): 35/50 at 2180 (RPM_FIRST 2140), 42 at 2200 (RPM_FIRST 2160), 36 at 2220 (RPM_FIRST 2180) [twin]. */
+    static final double RPM = 2200.0;
     /** Flywheel speed for the volleys at the first CELL (SHOOT_FIRST, 1.05 m). Lower than RPM: the first volley leaves
      *  at ~3.2 s, still on the spin-up overshoot (twin: exit speed ~2 % above the settled wheel at the same target;
      *  the robot read 2143 rpm for 2090 from 1.8 to ~4.3 s, 16-dec log). Twin with the measured shot (17-dec), the whole
      *  R1 AUTO, 50 QUALIS runs per value (RPM 2180): at least 2 TIPs in 31 at 2100, 44 at 2120, 45 at 2140 and 2160,
-     *  37 at 2180, 25-29 at 2220 [twin; the launch spread is supuesto, recalibrate on the robot]. */
-    static final double RPM_FIRST = 2140.0;
+     *  37 at 2180, 25-29 at 2220 [twin; the launch spread is supuesto, recalibrate on the robot]. 18-dec, paced: 2160
+     *  with RPM 2200 (see RPM). */
+    static final double RPM_FIRST = 2160.0;
     /** Flywheel speed for the later volleys at the first CELL (3a and 3b after TIP 2, a fallback to it), the flywheel
      *  settled. At RPM_FIRST, settled, the 3a volley left ~1.7 % slower than the first one and lost 4.8 % of its balls
      *  (twin, 17-dec, 100 PLAYOFFS runs). Whole R1 AUTO, 500 PLAYOFFS runs per value (eta 0.506): 2 TIPs and 4 POLLEN
