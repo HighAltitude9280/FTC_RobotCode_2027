@@ -255,6 +255,10 @@ public final class FicBotConstants {
         public static final double CAMERA_UP_M = 0.265;
         public static final double CAMERA_PITCH_DEG = 40.0;
         public static final double CAMERA_YAW_DEG = 170.0;
+        /** Roll of the image about the optical axis: 0 or 180 (Limelight3AIO negates tx and ty at 180). 17-dec field
+         *  logs (team knowledge base, camera study): the real image arrives rotated 180 deg against this mount model;
+         *  whether to fix it here or in the Limelight's own settings is pending. Change it together with the twin's
+         *  camera roll. */
         public static final double CAMERA_ROLL_DEG = 0.0;
 
         private Limelight() {}

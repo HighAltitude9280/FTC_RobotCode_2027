@@ -13,9 +13,16 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 
 import java.util.List;
 
-/** Limelight 3A through the FTC SDK driver (USB). */
+/**
+ * Limelight 3A through the FTC SDK driver (USB). tx and ty come out in the mount's frame (tx positive to the right of the
+ * image, ty up): with {@link FicBotConstants.Limelight#CAMERA_ROLL_DEG} at 180 (the image arrives rotated half a turn)
+ * both are negated here, so everything downstream reads the same angles as with an upright camera. Only 0 and 180 are
+ * supported.
+ */
 public class Limelight3AIO implements LimelightIO {
     private final Limelight3A limelight;
+    /** -1 when the image arrives rotated 180 deg (CAMERA_ROLL_DEG), else +1. */
+    static final double ROLL_SIGN = Math.abs(Math.IEEEremainder(FicBotConstants.Limelight.CAMERA_ROLL_DEG, 360.0)) > 90.0 ? -1.0 : 1.0;
 
     public Limelight3AIO(HardwareMap hardwareMap, String name) {
         limelight = hardwareMap.get(Limelight3A.class, name);
@@ -39,8 +46,8 @@ public class Limelight3AIO implements LimelightIO {
             return;
         }
         inputs.pipelineIndex = result.getPipelineIndex();
-        inputs.txDeg = result.getTx();
-        inputs.tyDeg = result.getTy();
+        inputs.txDeg = ROLL_SIGN * result.getTx();
+        inputs.tyDeg = ROLL_SIGN * result.getTy();
         inputs.areaPercent = result.getTa();
         inputs.stalenessMs = result.getStaleness();
         inputs.captureLatencyMs = result.getCaptureLatency();
@@ -56,8 +63,8 @@ public class Limelight3AIO implements LimelightIO {
         for (int k = 0; k < n; k++) {
             LLResultTypes.FiducialResult t = tags.get(k);
             inputs.tagIds[k] = t.getFiducialId();
-            inputs.tagTxDeg[k] = t.getTargetXDegrees();
-            inputs.tagTyDeg[k] = t.getTargetYDegrees();
+            inputs.tagTxDeg[k] = ROLL_SIGN * t.getTargetXDegrees();
+            inputs.tagTyDeg[k] = ROLL_SIGN * t.getTargetYDegrees();
             inputs.tagAreaPercent[k] = t.getTargetArea();
         }
 
