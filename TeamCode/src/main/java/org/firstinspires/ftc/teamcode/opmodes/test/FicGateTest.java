@@ -15,13 +15,15 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * watches the gate (or films it), to find where it fails: a position it cannot reach, binding, a hard stop it pushes
  * against (it buzzes and heats up), or a servo in continuous mode.
  *
- * <p>Gamepad 1: dpad up/down = position +-0.05, dpad right/left = +-0.01; A = closed ({@code Gate.CLOSED_POSITION}),
- * B = open ({@code Gate.OPEN_POSITION}), both live in Panels; X = cycle closed/open every {@link #DWELL_S} (again to
- * stop); Y = PWM off/on (off: the servo goes limp; if the gate then moves by itself, something pushes on it).
+ * <p>Gamepad 1: Y (triangle) = open ({@code Gate.OPEN_POSITION}), X (square) = close ({@code Gate.CLOSED_POSITION}),
+ * both live in Panels; A = cycle closed/open every {@link #DWELL_S} (A again, Y or X stops it). Each cycle is a
+ * close-open pair and is counted on the telemetry and in the log (the 18-dec sheet asks for 20).
  */
 @Configurable   // Panels: DWELL_S
 @TeleOp(name = "Fic Gate Test", group = "Fic")
 public class FicGateTest extends LinearOpMode {
+    /** Seconds at each position while cycling [supuesto]: long enough to see the gate get there (0.11 s/60 deg). */
+    public static double DWELL_S = 0.5;
 
     @Override
     public void runOpMode() {
@@ -42,8 +44,13 @@ public class FicGateTest extends LinearOpMode {
         double pos = Double.NaN;
         boolean lastX = false;
         boolean lastY = false;
+        boolean lastA = false;
+        boolean cycling = false;
+        boolean cycleOpen = false;
+        int cycles = 0;
+        double nextSwitchS = 0.0;
 
-        telemetry.addLine("TRIANGULO: ABRIR | CUADRADO: CERRAR");
+        telemetry.addLine("TRIANGULO: ABRIR | CUADRADO: CERRAR | A: CICLO");
         telemetry.addData("log", log.fileName());
         telemetry.update();
 
@@ -55,6 +62,26 @@ public class FicGateTest extends LinearOpMode {
                 boolean open = gamepad1.y && !lastY && !gamepad1.x;
                 boolean close = gamepad1.x && !lastX && !gamepad1.y;
 
+                if (gamepad1.a && !lastA) {
+                    cycling = !cycling;
+                    if (cycling) { cycleOpen = true; nextSwitchS = 0.0; }   // first step closes
+                    log.row(cycling ? "cycle_start" : "cycle_stop", pos, 1, cycles);
+                }
+                lastA = gamepad1.a;
+                if ((open || close) && cycling) {
+                    cycling = false;
+                    log.row("cycle_stop", pos, 1, cycles);
+                }
+                if (cycling && getRuntime() >= nextSwitchS) {
+                    cycleOpen = !cycleOpen;
+                    if (cycleOpen) cycles++;                                 // a close-open pair is one cycle
+                    pos = cycleOpen ? FicBotConstants.Gate.OPEN_POSITION : FicBotConstants.Gate.CLOSED_POSITION;
+                    servo.setPosition(pos);
+                    if (pwm != null) pwm.setPwmEnable();
+                    log.row(cycleOpen ? "cycle_open" : "cycle_close", pos, 1, cycles);
+                    nextSwitchS = getRuntime() + DWELL_S;
+                }
+
                 if (open || close) {
                     pos = open
                             ? FicBotConstants.Gate.OPEN_POSITION
@@ -65,7 +92,7 @@ public class FicGateTest extends LinearOpMode {
                     servo.setPosition(pos);
                     if (pwm != null) pwm.setPwmEnable();
 
-                    log.row(open ? "open" : "close", pos, 1, 0);
+                    log.row(open ? "open" : "close", pos, 1, cycles);
                 }
 
                 lastX = gamepad1.x;
@@ -76,6 +103,8 @@ public class FicGateTest extends LinearOpMode {
                 telemetry.addData("CLOSED", "%.3f",
                         FicBotConstants.Gate.CLOSED_POSITION);
                 telemetry.addData("COMANDO", "%.3f", pos);
+                telemetry.addData("CICLO", cycling ? "SI" : "no");
+                telemetry.addData("CICLOS", cycles);
                 telemetry.addData("log", log.fileName());
 
                 telemetry.update();
