@@ -66,20 +66,22 @@ public class FicAutoShoot {
     /**
      * tx of each CELL tag (ids 30-45) with the robot at the AUTO's shot pose for CELL A raised, NaN where the tag is
      * not in view there [twin, read with FicAutoShootTest at FicThreeTipAuto.SHOOT_SECOND (30, 113.9, 135), RED Pedro,
-     * mean of two frames; 36 and 43 are hidden there and interpolated from their neighbours]. To measure on the robot
+     * mean of two frames; 36 and 44 are hidden there and interpolated from their neighbours]. 17-dec: 30-33 and 42-45
+     * reordered (same positions) to the field's tag order (each CELL's IDs ascend left to right seen from its mouth; field
+     * acceptance checklist 1.11 and the robot's camera on a field). To measure on the robot
      * the same way (Kanban 4.4). The camera is off the shooter's axis, so these are for ~1.0-1.1 m.
      */
     public static final double[] AIM_TX_A_DEG = {
-            -0.7, -4.5, -8.4, -11.6,                    // 30-33 red B (lowered)
+            -11.6, -8.4, -4.5, -0.7,                    // 30-33 red B (lowered)
             13.2, 9.5, 5.8, 2.1,                        // 34-37 red A
             -11.7, -8.3, -4.6, -0.6,                    // 38-41 blue B (lowered)
-            1.9, 5.6, 9.4, 13.6};                       // 42-45 blue A
+            13.6, 9.4, 5.6, 1.9};                       // 42-45 blue A
     /** The same for CELL B raised, at FicThreeTipAuto.SHOOT_FIRST (19.1, 32.7, 210) [twin, as AIM_TX_A_DEG]. */
     public static final double[] AIM_TX_B_DEG = {
-            Double.NaN, Double.NaN, Double.NaN, -26.4,   // 30-33 red B
+            -26.4, Double.NaN, Double.NaN, Double.NaN,   // 30-33 red B
             -12.0, -9.8, -7.8, -6.2,                    // 34-37 red A (lowered)
             -26.4, Double.NaN, Double.NaN, Double.NaN,   // 38-41 blue B
-            -5.9, -7.7, -9.8, -12.2};                   // 42-45 blue A (lowered)
+            -12.2, -9.8, -7.7, -5.9};                   // 42-45 blue A (lowered)
     /** A CELL is raised when its tags in view have a mean ty under this [twin at ~1 m: raised -17..-21, lowered -7..6]. */
     public static double RAISED_TY_DEG = -12.0;
     public static double TX_TOL_DEG = 1.0, TURN_KP = 0.02, TURN_MIN = 0.06, TURN_MAX = 0.35;
