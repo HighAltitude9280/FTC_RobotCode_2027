@@ -12,6 +12,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import java.util.Arrays;
 
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
+import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
+import org.firstinspires.ftc.teamcode.opmodes.test.FicScoopFlowerTest;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 
@@ -34,8 +36,8 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  *
  * Fallback ("shoot at the CELL that is up"): the AUTO keeps a belief of which CELL is up from what it fired (a volley
  * that dips the flywheel fired its balls; a CELL tips with TIP_NEED POLLEN) and checks it with the Limelight before
- * every volley, from the aim pose: >= 2 of that CELL's tags in view = up, none for LOOK_S with the camera connected = down
- * (twin, 12-dic: from both shot poses, both alliances and both tag layouts). If the CELL it came for is down, it shoots
+ * every volley, from the aim pose: >= UP_TAGS of that CELL's tags in view = up, none for LOOK_DOWN_S with the camera
+ * connected = down (twin, 12-dic: from both shot poses, both alliances and both tag layouts; robot, 17-dec: see UP_TAGS). If the CELL it came for is down, it shoots
  * the other one. Before a pickup, a TIP that the balls still to come cannot reach is not worth it: the route parks.
  *
  * A partner beside the LOADING ZONE leaves its 4 pre-loads on the TILES along its face toward the zone, each touching
@@ -210,7 +212,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** A watched CELL counts as still up when it showed its tags this recently (a TIP ~2.1 s after the last ball hides
      *  them; twin: TIP 2 ~18.5 s, far FLOWER pull ends ~19.7-20.1 s). */
     static final double WATCH_RECENT_S = 0.6;
-    static final int UP_TAGS = 2;
+    /** Robot, 17-dec (camera log of the R1 legs, 18:44): from the aim poses the real camera sees
+     *  at most 3 of the raised CELL's tags at SHOOT_FIRST and almost always 1 at SHOOT_SECOND (2 in 1 frame of 1403);
+     *  a CELL that tips moves its tags up and out of the image (both poses), so a lowered CELL shows none. With 2, the
+     *  raised second CELL never counted as seen up on the robot (the twin decodes all 4). */
+    static final int UP_TAGS = 1;
     /** On the aim pose this long before firing at a CELL that shows some but not UP_TAGS of its tags (an up CELL ends the
      *  look at its first frame with UP_TAGS). Also the look's share of a volley's time budget (worth / fits). */
     static final double LOOK_S = 0.3;
@@ -1018,12 +1024,33 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (!chassisOnly) robot.intake.intakeIn();
         carried = BALLS_PER_VOLLEY;
         if (skipping) return;
+        boolean scoop = usesScoop();
+        if (scoop) {
+            // Down at the pre point, not on the way: down, the bar reaches ~0.16 m past the front.
+            robot.scoop.deploy();
+            ElapsedTime d = new ElapsedTime();
+            while (opModeIsActive() && d.seconds() < FicScoopFlowerTest.DEPLOY_S) loop("scoop down");
+        }
         Pose press = pose(new double[]{at[0] + FLOWER_PRESS_PAST_IN * Math.cos(h), at[1] + FLOWER_PRESS_PAST_IN * Math.sin(h), at[2]});
         follower.follow(Paths.line(follower.pose(), press).constant(press));
         ElapsedTime w = new ElapsedTime();
         while (opModeIsActive() && w.seconds() < FLOWER_PULL_S) loop("pull");
+        if (scoop) {
+            // Back out before raising it: raised in the Retrieval Opening, the bar hooks the middle ring and the servo
+            // stalls (FicScoopFlowerTest.STOW_BACK_M, from where the robot stopped). The intake keeps running.
+            double[] r = red(follower.pose());
+            double back = FicScoopFlowerTest.STOW_BACK_M / 0.0254;
+            drive(pose(new double[]{r[0] - back * Math.cos(h), r[1] - back * Math.sin(h), at[2]}), 1.5);
+            robot.scoop.stow();
+        }
         robot.intake.stop();
-        // No back-off to the pre point: both shot spots lie away from the FLOWER's base, so the next leg starts here.
+        // No back-off to the pre point without the pala: both shot spots lie away from the FLOWER's base, so the next
+        // leg starts here.
+    }
+
+    /** pull() lowers the pala (FicBotConstants.Scoop.USE_IN_AUTO, Panels). */
+    protected boolean usesScoop() {
+        return !chassisOnly && FicBotConstants.Scoop.USE_IN_AUTO;
     }
 
     /** The GARDEN's 4 POLLEN against the audience wall. */

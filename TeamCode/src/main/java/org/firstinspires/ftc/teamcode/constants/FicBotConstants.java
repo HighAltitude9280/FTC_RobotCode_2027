@@ -213,8 +213,12 @@ public final class FicBotConstants {
     }
 
     /** Pala (scoop), toggled with LB. */
+    @Configurable   // Panels: USE_IN_AUTO on once FicScoopFlowerTest pulls the FLOWER's POLLEN on the robot
     public static final class Scoop {
         public static final String SERVO_NAME = "scoop";           // CH servo 1
+        /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point, press,
+         *  back out, up. Off until the pala is on the robot and its test passes (Kanban 3.3, 18-dec). */
+        public static boolean USE_IN_AUTO = false;
         // Pala A (short arm, pivot on the intake axle): stowed at 100 deg, down at -23.2 deg (CAD),
         // a 123.2 deg stroke through a 40T:40T gear (1:1). With a 270 deg servo range [inferido] that is
         // 123.2 / 270 = 0.456 of the position range. Position 0 = stowed is set by the gear's phase at assembly;
