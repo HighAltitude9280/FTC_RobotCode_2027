@@ -231,9 +231,10 @@ public final class FicBotConstants {
         // 123.2 / 270 = 0.456 of the position range. Position 0 = stowed is set by the gear's phase at assembly;
         // the turning direction is a [supuesto]: flip both values if the pala goes the wrong way.
         // Not final, so Panels can change them; ServoScoopIO reads the new value on the next deploy/stow.
-        // Measured on the robot, 18-dec (Panels, Tupu): 0.31 stowed / 0.73 down, after 0.0 / 0.456 [calculo]. The
-        // 0.42 of travel is ~113 deg [inferido, 270 deg span] against the CAD's 123.2 deg.
-        public static double STOWED_POSITION = 0.31;
+        // Measured on the robot, 18-dec (Panels, Tupu): 0.33 stowed / 0.73 down (stowed was 0.31 earlier the same
+        // day), after 0.0 / 0.456 [calculo]. The 0.40 of travel is ~108 deg [inferido, 270 deg span] against the
+        // CAD's 123.2 deg.
+        public static double STOWED_POSITION = 0.33;
         public static double DEPLOYED_POSITION = 0.73;
 
         // Pala B (high pivot, two servos, one per side on the frame's inner plates, splines on the pivot): stowed
