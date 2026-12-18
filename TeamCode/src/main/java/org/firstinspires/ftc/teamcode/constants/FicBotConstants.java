@@ -253,10 +253,19 @@ public final class FicBotConstants {
         public static double START_GAP_M = 0.35;
         /** Drive power of the approach leg (the test's dpad up/down changes it in init). */
         public static double APPROACH_POWER = 0.30;
-        /** The last this-many metres before the ring are driven at {@link #CONTACT_POWER}, so the pala does not hit
-         *  the FLOWER at the approach speed. 0 = one leg at the approach power (the 15-dec maneuver). */
-        public static double CONTACT_ZONE_M = 0.0;
-        public static double CONTACT_POWER = 0.30;
+        /**
+         * The last this-many metres before the bar touches the ring are driven at {@link #CONTACT_POWER} (~0.25 m/s against 0.45), so
+         * the pala does not hit the FLOWER at the approach speed (Joaquin, 18-dec). 0 = one leg at the approach power
+         * (the 15-dec maneuver). Calibrated FLOWER twin, pala v9, seeds 20-69: all 4 in with a wheel touch in 27/50 at
+         * 0.60 m/s, 29 at 0.45, 25 at 0.35, 31 at 0.25: the contact speed does not change the pickup within the noise
+         * [twin, not validated on the robot; it does not pass at any speed].
+         */
+        public static double CONTACT_ZONE_M = 0.08;
+        public static double CONTACT_POWER = 0.18;
+        /** The bar touches the FLOWER this far before the front does: its leading edge, down, past the front plates
+         *  (v9 as printed 0.134 m, pala B 0.086 m) [CAD]. The contact leg starts CONTACT_ZONE_M before that touch. */
+        public static double PALA_REACH_M = 0.134;
+        public static double DUAL_PALA_REACH_M = 0.086;
         /**
          * Open-loop speed per unit power past the deadband: v = MPS_PER_POWER * (power - DEADBAND_POWER). Twin, open
          * field: 0.25 -> 0.35 m/s, 0.35 -> 0.51, 0.45 -> 0.67 (fit: zero at 0.03); scaled so that 0.30 gives 0.45 m/s,

@@ -7,8 +7,9 @@ import java.util.List;
 
 /**
  * The pala pickup at a FLOWER as a list of timed, open-loop legs, built from {@link FlowerPickup} (Panels) when the
- * maneuver starts: pala down, approach, contact (slower, the last {@link FlowerPickup#CONTACT_ZONE_M}), push, unjam
- * (back off and in again), back out, pala up, collect (drive in again with the pala up), tail (intake only).
+ * maneuver starts: pala down, approach, contact (slower, from {@link FlowerPickup#CONTACT_ZONE_M} before the bar
+ * touches the FLOWER), push, unjam (back off and in again), back out, pala up, collect (drive in again with the pala
+ * up), tail (intake only).
  *
  * <p>Pure logic, so the pala test and the TeleOp share it: the caller asks {@link #update} each loop for the leg and
  * applies its drive power and pala position. Robot-centric forward power only; the intake stays on for the whole
@@ -45,9 +46,12 @@ public final class FlowerScoopManeuver {
         double deploy = dual ? FlowerPickup.DEPLOY_DUAL_S : FlowerPickup.DEPLOY_S;
         double back = dual ? FlowerPickup.STOW_BACK_DUAL_M : FlowerPickup.STOW_BACK_M;
         double approach = FlowerPickup.APPROACH_POWER;
-        double zone = Math.max(0.0, Math.min(FlowerPickup.CONTACT_ZONE_M, FlowerPickup.START_GAP_M));
+        // the contact leg covers the zone before the bar's touch plus the bar's reach (the front's last metres)
+        boolean soft = FlowerPickup.CONTACT_ZONE_M > 0.0;
+        double reach = dual ? FlowerPickup.DUAL_PALA_REACH_M : FlowerPickup.PALA_REACH_M;
+        double zone = soft ? Math.min(FlowerPickup.CONTACT_ZONE_M + reach, FlowerPickup.START_GAP_M) : 0.0;
         // no contact zone: the whole approach, and the drive in after an unjam, at the approach power
-        double contact = zone > 0.0 ? FlowerPickup.CONTACT_POWER : approach;
+        double contact = soft ? FlowerPickup.CONTACT_POWER : approach;
         List<Leg> l = new ArrayList<>();
         l.add(new Leg("deploy", deploy, 0.0, true));
         if (FlowerPickup.START_GAP_M - zone > 0.0)
