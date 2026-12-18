@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -26,9 +27,12 @@ import java.util.Locale;
  * std and count of tx/ty/ta of each tag over the new frames of the last {@link #MARK_WINDOW_S} s); B = Limelight
  * snapshot named after the label and mark number.
  */
+@Configurable   // Panels: SPIN_RPM
 @TeleOp(name = "Fic Limelight Log", group = "Fic")
 public class FicLimelightLog extends LinearOpMode {
     public static final int FIRST_TAG = 30, N_TAGS = 16;
+    /** Flywheel target while Y spins shooter + intake (the burst series of 17-dec ran at 2160 [measured]). */
+    public static double SPIN_RPM = 2160.0;
     public static final double MARK_WINDOW_S = 1.0;
     public static final String[] LABELS = {"SHOOT_FIRST", "SHOOT_SECOND", "FREE"};
 
@@ -53,12 +57,12 @@ public class FicLimelightLog extends LinearOpMode {
             if (gamepad1.x) blue = true;
             if (gamepad1.b) blue = false;
             telemetry.addData("alliance", blue ? "BLUE" : "RED");
-            telemetry.addLine("X = BLUE, B = RED. Run: dpad = label, A = mark, B = snapshot");
+            telemetry.addLine("X = BLUE, B = RED. Run: dpad = label, A = mark, B = snapshot, Y = shooter + intake on/off");
             telemetry.update();
             idle();
         }
 
-        String[] cols = new String[12 + 3 * N_TAGS + 7];
+        String[] cols = new String[12 + 3 * N_TAGS + 10];
         int c = 0;
         for (String s : new String[]{"event", "label", "mark", "connected", "valid", "new_frame", "staleness_ms",
                 "capture_lat_ms", "targeting_lat_ms", "frame_ts_ms", "pipeline", "n_tags"}) cols[c++] = s;
@@ -68,7 +72,7 @@ public class FicLimelightLog extends LinearOpMode {
             cols[c++] = "ty_" + id;
             cols[c++] = "ta_" + id;
         }
-        for (String s : new String[]{"mt1_x_m", "mt1_y_m", "mt1_yaw_deg", "mt_tags", "heading_deg", "volts", "note"})
+        for (String s : new String[]{"mt1_x_m", "mt1_y_m", "mt1_yaw_deg", "mt_tags", "heading_deg", "volts", "spin", "rpm", "spin_total_s", "note"})
             cols[c++] = s;
         RunLog log = RunLog.open("FicLimelightLog", cols);
         log.header("alliance", blue ? "BLUE" : "RED")
@@ -86,7 +90,9 @@ public class FicLimelightLog extends LinearOpMode {
         ArrayDeque<Frame> window = new ArrayDeque<>();
         String label = LABELS[0], lastMark = "-", lastSnap = "-";
         int marks = 0, snaps = 0;
-        boolean prevA = false, prevB = false;
+        boolean prevA = false, prevB = false, prevY = false, spin = false;
+        double spinTotalS = 0.0, spinFromT = 0.0;
+        robot.gate.close();
         double lastFrameMs = Double.NaN;
         try {
             while (opModeIsActive()) {
@@ -132,6 +138,24 @@ public class FicLimelightLog extends LinearOpMode {
                 }
                 prevA = a;
                 prevB = b;
+                // Y: flywheel at SPIN_RPM and intake in, gate closed (vibration test: does the camera move?)
+                boolean y = gamepad1.y;
+                if (y && !prevY) {
+                    spin = !spin;
+                    if (spin) {
+                        robot.gate.close();
+                        robot.shooter.setTargetRPM(SPIN_RPM);
+                        robot.intake.intakeIn();
+                        spinFromT = t;
+                    } else {
+                        robot.shooter.stop();
+                        robot.intake.stop();
+                        spinTotalS += t - spinFromT;
+                    }
+                    event = event.isEmpty() ? (spin ? "spin_on" : "spin_off") : event + " " + (spin ? "spin_on" : "spin_off");
+                }
+                prevY = y;
+                double spinNowS = spinTotalS + (spin ? t - spinFromT : 0.0);
 
                 Object[] row = new Object[cols.length];
                 c = 0;
@@ -158,10 +182,15 @@ public class FicLimelightLog extends LinearOpMode {
                 row[c++] = in.botposeTagCount;
                 row[c++] = robot.drivetrain.getHeadingDegrees();
                 row[c++] = robot.hardware.shooter.getBatteryVolts();
+                row[c++] = spin ? 1 : 0;
+                row[c++] = robot.shooter.getCurrentRPM();
+                row[c++] = spinNowS;
                 row[c++] = note;
                 log.row(row);
                 if (!event.isEmpty()) log.flush();
 
+                telemetry.addData("spin", "%s  rpm %.0f  total %.0f s  (Y = shooter + intake on/off)",
+                        spin ? "ON" : "off", robot.shooter.getCurrentRPM(), spinNowS);
                 telemetry.addData("label", "%s  (up FIRST / down SECOND / left FREE)", label);
                 telemetry.addData("last mark", lastMark);
                 telemetry.addData("last snap", lastSnap);
