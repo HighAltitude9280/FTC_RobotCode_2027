@@ -6,6 +6,7 @@ public class Drivetrain {
 
     private final DrivetrainIO io;
     private final DrivetrainIOInputs inputs = new DrivetrainIOInputs();
+    private double fieldOffsetRadians = 0.0;
 
     public Drivetrain(DrivetrainIO io) {
         this.io = io;
@@ -25,7 +26,7 @@ public class Drivetrain {
             double rotation
     ) {
 
-        double heading = inputs.headingRadians;
+        double heading = getFieldHeadingRadians();
 
         // Convierte el vector del campo al sistema de coordenadas del robot.
         double robotStrafe =
@@ -97,8 +98,21 @@ public class Drivetrain {
         io.updateInputs(inputs);
     }
 
+    /** Re-centres field-centric driving: "forward" becomes where the robot faces now (also clears the offset). */
     public void resetYaw() {
         io.resetYaw();
+        fieldOffsetRadians = 0.0;
+    }
+
+    /** The robot's heading in the drivers' frame is the IMU yaw plus this offset (radians). Set once at TeleOp init
+     *  from the AUTO's heading (FicHeadingHandoff); 0 = "forward" is where the robot faced when the IMU was zeroed. */
+    public void setFieldOffsetRadians(double offset) {
+        fieldOffsetRadians = offset;
+    }
+
+    /** The heading that field-centric driving uses: IMU yaw plus the offset (radians). */
+    public double getFieldHeadingRadians() {
+        return inputs.headingRadians + fieldOffsetRadians;
     }
 
     public double getHeadingRadians() {

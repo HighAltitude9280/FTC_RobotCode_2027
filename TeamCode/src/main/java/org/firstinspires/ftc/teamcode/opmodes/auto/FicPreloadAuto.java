@@ -18,6 +18,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
 
 /**
  * Fic Bot preload AUTO (plan B if the robot is late): start squared against the wall at y = 0 of this frame (shooter
@@ -108,6 +109,7 @@ public abstract class FicPreloadAuto extends LinearOpMode {
             while (opModeIsActive()) {
                 robot.periodic();
                 follower.update();
+                FicHeadingHandoff.save(follower.pose().heading());   // for the TeleOp's field-centric "forward"
                 Scheduler.execute();
                 telemetry.addData("step", step);
                 telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());

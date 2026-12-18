@@ -4,7 +4,9 @@ import static com.pedropathing.ivy.commands.Commands.instant;
 
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.commands.fic.FlowerScoopManeuver;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 import org.firstinspires.ftc.teamcode.subsystems.intake.commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain.commands.DrivetrainCommands;
@@ -25,6 +27,11 @@ public class FicDriverProfile {
 
     private boolean previousOptions = false;
     private boolean previousLB = false;
+    private boolean previousA = false;
+
+    private FlowerScoopManeuver flowerPickup = null;
+    private final ElapsedTime flowerClock = new ElapsedTime();
+    private String flowerLeg = "-";
 
     public FicDriverProfile(
             Gamepad gamepad,
@@ -67,7 +74,7 @@ public class FicDriverProfile {
         double forward = -gamepad.left_stick_y;
         double strafe = gamepad.left_stick_x;
         double turn = gamepad.right_stick_x;
-        double heading = robot.drivetrain.getHeadingRadians();
+        double heading = robot.drivetrain.getFieldHeadingRadians();
 
         double robotStrafe =
                 strafe * Math.cos(-heading)
@@ -119,6 +126,48 @@ public class FicDriverProfile {
 
         previousOptions = currentOptions;
         previousLB = currentLB;
+    }
+
+    /**
+     * Driver A held: the pala pickup at a FLOWER ({@link FlowerScoopManeuver}, values in Panels as
+     * FicBotConstants.FlowerPickup), robot-centric and open loop, from square to the FLOWER about START_GAP_M away.
+     * Starts on the press; releasing A, or blocked (AutoShoot, the operator's cancel or reverse), stops the robot and
+     * hands the sticks back. The pala stays where it is (LB raises it; back out first if it is in the FLOWER).
+     *
+     * @return whether the maneuver drives the robot this loop (skip the manual intake then)
+     */
+    public boolean updateFlowerPickup(boolean blocked) {
+        boolean a = gamepad.a;
+        boolean pressed = a && !previousA;
+        previousA = a;
+        if (flowerPickup == null) {
+            if (!pressed || blocked) return false;
+            suspendManual();
+            flowerPickup = new FlowerScoopManeuver(false);
+            flowerClock.reset();
+            robot.intake.intakeIn();
+        }
+        FlowerScoopManeuver.Leg leg = a && !blocked ? flowerPickup.update(flowerClock.seconds()) : null;
+        if (leg == null) {
+            flowerPickup = null;
+            flowerLeg = "-";
+            robot.drivetrain.stop();
+            robot.intake.stop();
+            start();
+            return false;
+        }
+        if (leg.palaDown != robot.scoop.isDeployed()) {
+            if (leg.palaDown) robot.scoop.deploy();
+            else robot.scoop.stow();
+        }
+        robot.drivetrain.driveRobotCentric(leg.forward, 0.0, 0.0);
+        flowerLeg = leg.name;
+        return true;
+    }
+
+    /** The pickup's current leg, or "-" when it is not running. */
+    public String flowerPickupLeg() {
+        return flowerLeg;
     }
 
     public void updateIntake(boolean reverseRequested) {

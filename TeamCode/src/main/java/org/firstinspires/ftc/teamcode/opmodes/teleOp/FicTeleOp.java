@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.controllerProfiles.FicDriverProfile;
 import org.firstinspires.ftc.teamcode.controllerProfiles.FicOperatorProfile;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
 
 @TeleOp(name = "FicTeleOp", group = "Fic")
 public class FicTeleOp extends LinearOpMode {
@@ -35,9 +36,19 @@ public class FicTeleOp extends LinearOpMode {
         boolean autoActive = false;
         boolean autoBlocked = false;
 
+        // Field-centric "forward" = away from our drivers' wall, from the AUTO's last heading (the IMU was just zeroed
+        // at that same heading). Without a recent AUTO it stays "where the robot faces now"; Options re-centres.
+        double offset = FicHeadingHandoff.takeOffset(isBlueAlliance());
+        String headingFrom = "INIT (forward = where the robot faces; Options re-centres)";
+        if (!Double.isNaN(offset)) {
+            robot.drivetrain.setFieldOffsetRadians(offset);
+            headingFrom = String.format("AUTO (%.0f deg from forward)", Math.toDegrees(offset));
+        }
+
         try {
             telemetry.addData("alliance",
                     isBlueAlliance() ? "BLUE" : "RED");
+            telemetry.addData("heading from", headingFrom);
             telemetry.addData("init", "ok");
             telemetry.update();
 
@@ -67,6 +78,9 @@ public class FicTeleOp extends LinearOpMode {
 
                 boolean automatic = held && !autoBlocked;
 
+                // Driver A: the pala pickup at a FLOWER; AutoShoot, cancel and reverse stop it.
+                boolean flower = driver.updateFlowerPickup(automatic || cancel || reverse);
+
                 if (automatic && !autoActive) {
                     driver.suspendManual();
                 }
@@ -84,7 +98,7 @@ public class FicTeleOp extends LinearOpMode {
                 driver.update(automatic);
                 operator.update(automatic);
 
-                if (!automatic) {
+                if (!automatic && !flower) {
                     driver.updateIntake(reverse);
                 }
 
@@ -105,6 +119,8 @@ public class FicTeleOp extends LinearOpMode {
 
                 autoActive = automatic;
 
+                telemetry.addData("flower_pickup", driver.flowerPickupLeg());
+                telemetry.addData("heading from", headingFrom);
                 telemetry.addData("auto_shoot", autoShoot.state());
                 telemetry.addData("auto_cell", autoShoot.targetCell());
                 telemetry.addData("auto_error", autoShoot.lastErrDeg());

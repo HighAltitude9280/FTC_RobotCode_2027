@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
+import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
 
 /**
  * Common base of the Fic Bot 3-TIP AUTOs (one subclass per route, R1, R2, R3, each with a Red and a Blue entry).
@@ -465,6 +466,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void loop(String what) {
         robot.periodic();
         follower.update();
+        FicHeadingHandoff.save(follower.pose().heading());   // for the TeleOp's field-centric "forward"
         if (watchCell >= 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isNewFrame()
                 && robot.limelight.hasFreshResult()) {
             int n = 0;
