@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 public class ServoGateIO implements GateIO {
     private final Servo servo;
     private boolean open = false;
+    private double position;
 
     public ServoGateIO(HardwareMap hardwareMap, String servoName) {
         servo = hardwareMap.get(Servo.class, servoName);
@@ -17,11 +18,17 @@ public class ServoGateIO implements GateIO {
     @Override
     public void setOpen(boolean open) {
         this.open = open;
-        servo.setPosition(open ? FicBotConstants.Gate.OPEN_POSITION : FicBotConstants.Gate.CLOSED_POSITION);
+        position = open ? FicBotConstants.Gate.OPEN_POSITION : FicBotConstants.Gate.CLOSED_POSITION;
+        servo.setPosition(position);
     }
 
     @Override
     public boolean isOpen() {
         return open;
+    }
+
+    @Override
+    public double getPosition() {
+        return position;
     }
 }

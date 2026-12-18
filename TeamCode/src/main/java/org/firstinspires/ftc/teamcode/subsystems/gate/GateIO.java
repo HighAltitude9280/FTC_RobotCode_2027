@@ -5,4 +5,7 @@ public interface GateIO {
     void setOpen(boolean open);
 
     boolean isOpen();
+
+    /** The last position sent to the servo (0..1); the servo takes a moment to get there. */
+    double getPosition();
 }

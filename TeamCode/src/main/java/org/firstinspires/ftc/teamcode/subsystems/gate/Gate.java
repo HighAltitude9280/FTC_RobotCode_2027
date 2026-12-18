@@ -24,4 +24,9 @@ public class Gate {
     public boolean isOpen() {
         return io.isOpen();
     }
+
+    /** The last position sent to the servo (0..1), not a measured one. */
+    public double getPosition() {
+        return io.getPosition();
+    }
 }

@@ -11,6 +11,7 @@ public class ServoScoopIO implements ScoopIO {
     private final Servo right;
     private final double stowed, deployed;
     private boolean isDeployed = false;
+    private double position;
 
     public ServoScoopIO(HardwareMap hardwareMap, String servoName) {
         this(hardwareMap, servoName, null,
@@ -34,14 +35,19 @@ public class ServoScoopIO implements ScoopIO {
     @Override
     public void setDeployed(boolean deployed) {
         this.isDeployed = deployed;
-        double p = deployed ? this.deployed : stowed;
-        servo.setPosition(p);
-        if (right != null) right.setPosition(p);
+        position = deployed ? this.deployed : stowed;
+        servo.setPosition(position);
+        if (right != null) right.setPosition(position);
     }
 
     @Override
     public boolean isDeployed() {
         return isDeployed;
+    }
+
+    @Override
+    public double getPosition() {
+        return position;
     }
 
     public boolean isDual() {

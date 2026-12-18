@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -14,6 +16,7 @@ import java.util.Arrays;
  * Sticks = drive robot-centric (times DRIVE_SCALE), A = gate, LB = scoop, Y = shooter on/off at TEST_RPM,
  * hold RB = intake in (INTAKE_IN_POWER), hold B = intake out (INTAKE_OUT_POWER).
  * Every speed is tuned live from Panels (16-dec, Tupu); a new TEST_RPM applies while the shooter is on.
+ * The Panels telemetry tab shows the gate and scoop state and the position last sent to each servo (18-dec).
  */
 @Configurable   // Panels: TEST_RPM, INTAKE_IN_POWER, INTAKE_OUT_POWER, DRIVE_SCALE
 @TeleOp(name = "Fic Subsystem Test", group = "Fic")
@@ -28,6 +31,7 @@ public class FicSubsystemTest extends LinearOpMode {
     @Override
     public void runOpMode() {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
+        TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
         telemetry.addData("init", "ok");
         telemetry.addLine("sticks drive | A gate | LB scoop | Y shooter | hold RB/B intake in/out | speeds in Panels");
         telemetry.update();
@@ -55,7 +59,14 @@ public class FicSubsystemTest extends LinearOpMode {
 
                 LimelightIOInputs ll = robot.limelight.getInputs();
                 telemetry.addData("gate", robot.gate.isOpen());
+                telemetry.addData("gate position", "%.3f", robot.gate.getPosition());
                 telemetry.addData("scoop", robot.scoop.isDeployed());
+                telemetry.addData("scoop position", "%.3f", robot.scoop.getPosition());
+                // Panels telemetry tab: the same four, sent by panels.update() below
+                panels.addData("gate", robot.gate.isOpen());
+                panels.addData("gate position", robot.gate.getPosition());
+                panels.addData("scoop", robot.scoop.isDeployed());
+                panels.addData("scoop position", robot.scoop.getPosition());
                 telemetry.addData("target rpm", "%.0f", shooterOn ? TEST_RPM : 0.0);
                 telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
                 telemetry.addData("intake in/out", "%.2f / %.2f", INTAKE_IN_POWER, INTAKE_OUT_POWER);
@@ -67,6 +78,7 @@ public class FicSubsystemTest extends LinearOpMode {
                 telemetry.addData("ll fresh", robot.limelight.hasFreshResult());
                 telemetry.addData("ll tx", "%.1f", ll.txDeg);
                 telemetry.addData("heading", "%.1f", robot.drivetrain.getHeadingDegrees());
+                panels.update();
                 telemetry.update();
             }
         } finally {
