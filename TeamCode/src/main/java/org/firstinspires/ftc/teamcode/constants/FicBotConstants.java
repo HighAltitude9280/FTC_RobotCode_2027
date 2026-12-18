@@ -156,7 +156,12 @@ public final class FicBotConstants {
 
     /** Intake and indexer share one 312 rpm motor (48T pulley, both stages out at 15T: 3.2:1). */
     /** Preload AUTO (shoot the preload, then leave). */
+    @Configurable   // Panels: PACED_VOLLEYS on/off for the robot A/B (18-dec)
     public static final class Auto {
+        /** The 3-TIP AUTOs pace each full volley with AutoShoot's BurstPacer (FicThreeTipAuto.volley()). Robot, 17-dec:
+         *  paced 90/45, 116 balls left 84 rpm under the target (sd 17); unpaced, only 7 balls, 174 (sd 113). The twin
+         *  cannot show it: its gate releases the balls on a timer, whatever the indexer does. */
+        public static boolean PACED_VOLLEYS = true;
         // Twin with the shot measured on the robot (17-dec: hood 70.2, topspin, eta 0.506 from video), this AUTO run
         // whole with this code (spin-up overshoot included), 25 seeds per alliance: of the 200 preload POLLEN, 192 in at
         // 2090, 195 at 2120, 198 at 2150, 192 at 2180 RPM. Lower than the settled-wheel window at this pose (~2160-2260):

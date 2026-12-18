@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.Arrays;
 
+import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.opmodes.test.FicScoopFlowerTest;
@@ -747,13 +748,24 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         double between = GATE_PASS_S + BALL_EVERY_S * (balls - 0.5);
         double feed = balls >= carried ? FEED_S : Math.max(between / 2 + GATE_PASS_S / 2, between - GATE_PASS_S);
         ElapsedTime f = new ElapsedTime();
+        // A full volley is paced like AutoShoot's burst (PACED_VOLLEYS): the indexer holds while a ball is in the wheel
+        // and pushes again once the wheel is back, so every ball leaves at the same RPM (robot, 17-dec: the 4th ball 1.24 s after the push, p90 1.46).
+        BurstPacer pacer = FicBotConstants.Auto.PACED_VOLLEYS && balls >= carried ? new BurstPacer() : null;
+        boolean feeding = true;
         // Count the balls by their dips: one leaving drops the flywheel BALL_DIP_RPM or more below the running peak;
         // the next can only come BALL_REARM_S later (the gate passes one every BALL_EVERY_S).
         double peak = robot.shooter.getCurrentRPM(), lastDip = -1.0;
         int dips = 0;
-        while (opModeIsActive() && f.seconds() < feed) {
+        while (opModeIsActive() && (pacer != null ? !pacer.done(f.seconds()) : f.seconds() < feed)) {
             loop("feed");
             double rpm = robot.shooter.getCurrentRPM(), now = f.seconds();
+            if (pacer != null) {
+                boolean push = pacer.update(now, robot.shooter.getRPMError());
+                if (push != feeding) {
+                    if (push) robot.intake.intakeIn(); else robot.intake.stop();
+                    feeding = push;
+                }
+            }
             minRpm = Math.min(minRpm, rpm);
             boolean armed = lastDip < 0 || now - lastDip >= BALL_REARM_S;
             if (armed && peak - rpm >= BALL_DIP_RPM) { dips++; lastDip = now; peak = rpm; }
