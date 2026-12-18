@@ -13,6 +13,7 @@ import java.util.Arrays;
 
 import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
+import org.firstinspires.ftc.teamcode.commands.fic.FlowerScoopManeuver;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
@@ -953,7 +954,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** worth() for a FLOWER pull (pull()). */
     protected boolean worthPull(double[] at, int ballsComing) {
-        return worth(beforeFlower(at), FLOWER_PULL_S, at, ballsComing);
+        return worth(beforeFlower(at), pullSeconds(), at, ballsComing);
     }
 
     protected double[] beforeFlower(double[] at) {
@@ -1063,10 +1064,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  No pose reset at the contact: the pods measure
      *  the push (twin: < 1 in drift over the whole AUTO without one), and a wrong contact constant cost 1 in. */
     protected void pull(double[] at) {
-        double h = Math.toRadians(at[2]);
         double[] pre = beforeFlower(at);
         travelLinedUp(pre, 1.5 * travelS(red(follower.pose()), pre) + 1.0);
-        if (riseCell >= 0) riseFromT = t() + FLOWER_PULL_S - SHORT_WINDOW_S;
+        if (riseCell >= 0) riseFromT = t() + pullSeconds() - SHORT_WINDOW_S;
         if (!chassisOnly) robot.intake.intakeIn();
         carried = BALLS_PER_VOLLEY;
         if (skipping) return;
@@ -1079,18 +1079,13 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             while (opModeIsActive() && d.seconds() < FicBotConstants.FlowerPickup.DEPLOY_S) loop("scoop down");
         }
         square(pre);
-        pressSoftly(at, scoop);
-        if (scoop) {
-            // Back out before raising it: raised in the Retrieval Opening, the bar hooks the middle ring and the servo
-            // stalls (FicBotConstants.FlowerPickup.STOW_BACK_M, from where the robot stopped). The intake keeps running.
-            double[] r = red(follower.pose());
-            double back = FicBotConstants.FlowerPickup.STOW_BACK_M / 0.0254;
-            drive(pose(new double[]{r[0] - back * Math.cos(h), r[1] - back * Math.sin(h), at[2]}), 1.5);
-            robot.scoop.stow();
-        }
+        // Without the pala the intake pulls on the base for FLOWER_PRESS_S. With it, the drive in stops at the contact
+        // and the pala's maneuver (FlowerPickup, Panels) takes over: push, unjam, back out, up, collect, tail.
+        pressSoftly(at, scoop, scoop ? 0.0 : FLOWER_PRESS_S);
+        if (scoop) scoopFromContact(at);
         robot.intake.stop();
-        // No back-off to the pre point without the pala: both shot spots lie away from the FLOWER's base, so the next
-        // leg starts here.
+        // No back-off to the pre point: both shot spots lie away from the FLOWER's base, so the next leg starts here
+        // (with the pala too: its collect leg ends close to the base again).
     }
 
     /** At the pre point: hold it until the heading is within AUTO_SQUARE_DEG of the FLOWER's and the robot has stopped
@@ -1106,17 +1101,18 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     }
 
     /** Drives straight in on the FLOWER's line (heading and side held) at FicBotConstants.FlowerPickup.CONTACT_POWER,
-     *  then at PUSH_POWER for FLOWER_PRESS_S once stopped on the base or FLOWER_PRESS_PAST_IN past the pose. The pre
+     *  then at PUSH_POWER for pressS once stopped on the base or FLOWER_PRESS_PAST_IN past the pose (0 = return at the
+     *  contact, for the pala's maneuver). The pre
      *  point is already inside the contact zone: the front meets the base ~7.5 in after it, and from APPROACH_POWER the
      *  robot did not slow down in time (0.47 to 0.36 m/s in the last 0.12 m, twin, 18-dic). This replaces a Pedro path
      *  to 3 in past the FLOWER, which hit it at 0.73 m/s (median, max 0.95) at the front (twin, 18-dic). */
-    protected void pressSoftly(double[] at, boolean scoop) {
+    protected void pressSoftly(double[] at, boolean scoop, double pressS) {
         double h = Math.toRadians(at[2]), c = Math.cos(h), sn = Math.sin(h);
         double contactIn = -FLOWER_FRONT_SHORT_IN - (scoop ? FicBotConstants.FlowerPickup.PALA_REACH_M / 0.0254 : 0.0);
         double pressFrom = -1.0;              // pressing since (s of w), once stopped on the base or past the pose
         double[] last = red(follower.pose());
         ElapsedTime w = new ElapsedTime(), still = new ElapsedTime();
-        while (opModeIsActive() && (pressFrom < 0.0 || w.seconds() - pressFrom < FLOWER_PRESS_S)) {
+        while (opModeIsActive() && (pressFrom < 0.0 || w.seconds() - pressFrom < pressS)) {
             double[] r = red(follower.pose());
             double along = (r[0] - at[0]) * c + (r[1] - at[1]) * sn;
             double side = -(r[0] - at[0]) * sn + (r[1] - at[1]) * c;                // + = left of the line
@@ -1138,6 +1134,37 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             loop(pressing ? "pull" : "approach");
         }
         follower.hold(follower.pose());
+    }
+
+    /** With the pala down at the contact: the legs of FlowerScoopManeuver.fromContact (pala A), straight on the
+     *  FLOWER's line with the heading held, so FlowerPickup's push, unjam, back-out, stow, collect and tail values
+     *  (Panels) tune the AUTO as they tune the pala test and the TeleOp. The intake keeps running. No forward drive past
+     *  FLOWER_PRESS_PAST_IN, as in pressSoftly. */
+    protected void scoopFromContact(double[] at) {
+        double h = Math.toRadians(at[2]), c = Math.cos(h), sn = Math.sin(h);
+        FlowerScoopManeuver maneuver = FlowerScoopManeuver.fromContact(false);
+        ElapsedTime t = new ElapsedTime();
+        FlowerScoopManeuver.Leg leg;
+        while (opModeIsActive() && (leg = maneuver.update(t.seconds())) != null) {
+            if (leg.palaDown) robot.scoop.deploy(); else robot.scoop.stow();
+            double[] r = red(follower.pose());
+            double along = (r[0] - at[0]) * c + (r[1] - at[1]) * sn;
+            double forward = leg.forward > 0.0 && along >= FLOWER_PRESS_PAST_IN ? 0.0 : leg.forward;
+            double turn = Math.max(-0.3, Math.min(0.3, HEADING_KP * headingErrorRad(at[2])));
+            follower.manual(forward, 0.0, turn);
+            loop("pala " + leg.name);
+        }
+        robot.scoop.stow();
+        follower.hold(follower.pose());
+    }
+
+    /** Time a FLOWER pull takes from the pre point, with the current Panels values (worth(), inTime(), riseFromT).
+     *  Without the pala FLOWER_PULL_S; with it the pala's deploy, the squaring cap, the reach and the maneuver's legs
+     *  from the contact (FlowerScoopManeuver.afterContactSeconds). */
+    protected double pullSeconds() {
+        if (!usesScoop()) return FLOWER_PULL_S;
+        return FicBotConstants.FlowerPickup.DEPLOY_S + FicBotConstants.FlowerPickup.AUTO_SQUARE_MAX_S
+                + FLOWER_REACH_S + FlowerScoopManeuver.afterContactSeconds(false);
     }
 
     /** Target heading (RED degrees) minus the robot's, wrapped to [-pi, pi]. */

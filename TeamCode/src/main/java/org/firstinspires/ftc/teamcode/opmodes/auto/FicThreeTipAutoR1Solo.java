@@ -23,17 +23,18 @@ public abstract class FicThreeTipAutoR1Solo extends FicThreeTipAuto {
         segment("shoot 1");
         shootAt(true, 2.0);
 
-        if (!inTime(beforeFlower(FLOWER_SIDE), FLOWER_PULL_S, FLOWER_SIDE, false)) return;
+        if (!inTime(beforeFlower(FLOWER_SIDE), pullSeconds(), FLOWER_SIDE, false)) return;
         segment("side flower");
         pull(FLOWER_SIDE);
         segment("shoot 2a");
         shoot(2.5);   // with the look's fallback: the first CELL still up (TIP 1 short) gets what it lacks
 
-        if (!inTime(beforeFlower(FLOWER_FAR), FLOWER_PULL_S, FLOWER_FAR, false)) return;
+        if (!inTime(beforeFlower(FLOWER_FAR), pullSeconds(), FLOWER_FAR, false)) return;
         segment("far flower");
         pull(FLOWER_FAR);
-        // Back straight out of the base before turning toward the second CELL (pull() already did with the pala).
-        if (!usesScoop()) drive(pose(beforeFlower(FLOWER_FAR)), 1.5);
+        // Back straight out of the base before turning toward the second CELL (with the pala too: its collect leg ends
+        // close to the base again).
+        drive(pose(beforeFlower(FLOWER_FAR)), 1.5);
         segment("shoot 2b");
         shoot(3.0);
     }

@@ -36,6 +36,35 @@ public final class FlowerScoopManeuver {
         legs = plan(dual);
     }
 
+    private FlowerScoopManeuver(List<Leg> legs) {
+        this.legs = legs;
+    }
+
+    /**
+     * The maneuver from the contact on (push, unjam, back out, stow, collect, tail), with the current Panels values.
+     * The AUTO (FicThreeTipAuto.pull()) lowers the pala and drives in to the contact itself, closed loop on the
+     * FLOWER's line, then runs these legs, so the same {@link FlowerPickup} values tune the test, the TeleOp and the
+     * AUTO.
+     */
+    public static FlowerScoopManeuver fromContact(boolean dual) {
+        return new FlowerScoopManeuver(afterContact(dual));
+    }
+
+    /** The legs from the first push on. */
+    public static List<Leg> afterContact(boolean dual) {
+        List<Leg> all = plan(dual);
+        for (int i = 0; i < all.size(); i++)
+            if (all.get(i).name.equals("push")) return new ArrayList<>(all.subList(i, all.size()));
+        return all;
+    }
+
+    /** Total time of {@link #afterContact} with the current Panels values (s). */
+    public static double afterContactSeconds(boolean dual) {
+        double s = 0.0;
+        for (Leg leg : afterContact(dual)) s += leg.seconds;
+        return s;
+    }
+
     /** Open-loop speed at a drive power (m/s), from {@link FlowerPickup#MPS_PER_POWER}; never below 0.05. */
     public static double mps(double power) {
         return Math.max(0.05, FlowerPickup.MPS_PER_POWER * (Math.abs(power) - FlowerPickup.DEADBAND_POWER));

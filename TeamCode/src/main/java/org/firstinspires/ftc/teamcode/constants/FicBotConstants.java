@@ -222,10 +222,12 @@ public final class FicBotConstants {
     @Configurable   // Panels: USE_IN_AUTO, and the stowed/deployed positions tuned live like the gate's (18-dec, Tupu)
     public static final class Scoop {
         public static final String SERVO_NAME = "scoop";           // CH servo 1
-        /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point, the
-         *  AUTO's own Pedro press (3 in past the FLOWER for FLOWER_PULL_S), back out, up. It is not the
-         *  FlowerScoopManeuver of the pala test and the TeleOp (no soft contact): only DEPLOY_S and STOW_BACK_M come
-         *  from FlowerPickup. Off until the pala is on the robot and pulls the POLLEN (Kanban 3.3, 18-dec). */
+        /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point
+         *  (FlowerPickup.DEPLOY_S), squared, a soft closed-loop drive in to the contact (CONTACT_POWER, AUTO_*), then
+         *  the FlowerScoopManeuver legs from the contact on (push, unjam, back out, stow, collect, tail): the same
+         *  FlowerPickup values as the pala test and the TeleOp, so tuning them in Panels tunes the AUTO too. Each pull
+         *  then takes FicThreeTipAuto.pullSeconds() (~7 s with the defaults, against 3.9 s without the pala). Off until
+         *  the pala pulls the POLLEN on the robot (Kanban 3.3, 18-dec). */
         public static boolean USE_IN_AUTO = false;
         // Pala A (short arm, pivot on the intake axle): stowed at 100 deg, down at -23.2 deg (CAD),
         // a 123.2 deg stroke through a 40T:40T gear (1:1). With a 270 deg servo range [inferido] that is
