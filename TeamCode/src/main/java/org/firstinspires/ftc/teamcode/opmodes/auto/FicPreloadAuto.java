@@ -109,7 +109,7 @@ public abstract class FicPreloadAuto extends LinearOpMode {
             while (opModeIsActive()) {
                 robot.periodic();
                 follower.update();
-                FicHeadingHandoff.save(follower.pose().heading());   // for the TeleOp's field-centric "forward"
+                FicHeadingHandoff.save(follower.pose().heading(), isBlue());   // for the TeleOp's field-centric "forward"
                 Scheduler.execute();
                 telemetry.addData("step", step);
                 telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());

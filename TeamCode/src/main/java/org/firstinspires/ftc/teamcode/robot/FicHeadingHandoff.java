@@ -20,25 +20,46 @@ public final class FicHeadingHandoff {
 
     private static double headingRad = Double.NaN;
     private static long savedAtNs = 0L;
+    private static boolean blue = false;
 
     private FicHeadingHandoff() {}
 
-    /** Called by the AUTO every loop with the follower's heading (Pedro frame, radians). */
-    public static void save(double fieldHeadingRad) {
+    /** Called by the AUTO every loop with the follower's heading (Pedro frame, radians) and its alliance. */
+    public static void save(double fieldHeadingRad, boolean blueAlliance) {
         headingRad = fieldHeadingRad;
+        blue = blueAlliance;
         savedAtNs = System.nanoTime();
     }
 
+    /** Called by the TeleOp every loop with its field-centric heading (drivers' frame), so a re-INIT keeps it. */
+    public static void saveDriverFrame(double driverHeadingRad, boolean blueAlliance) {
+        save(driverHeadingRad + forward(blueAlliance), blueAlliance);
+    }
+
+    /** The alliance saved with the heading (the drivers' wall the offset refers to). */
+    public static boolean savedBlue() {
+        return blue;
+    }
+
+    /** Whether there is a heading younger than {@link #MAX_AGE_S}. */
+    public static boolean fresh() {
+        return !Double.isNaN(headingRad) && (System.nanoTime() - savedAtNs) / 1e9 <= MAX_AGE_S;
+    }
+
+    private static double forward(boolean blueAlliance) {
+        return blueAlliance ? Math.PI : 0.0;
+    }
+
     /**
-     * Takes the saved heading once and returns the field-centric offset for this alliance (radians): the angle from
-     * the drivers' "forward" to the robot's heading at TeleOp init. NaN if there is none, or it is too old.
+     * Takes the saved heading once and returns the field-centric offset (radians): the angle from the drivers'
+     * "forward" (of the saved alliance) to the robot's heading at TeleOp init. NaN if there is none, or it is too old.
      */
-    public static double takeOffset(boolean blue) {
+    public static double takeOffset() {
+        boolean ok = fresh();
         double h = headingRad;
-        boolean fresh = !Double.isNaN(h) && (System.nanoTime() - savedAtNs) / 1e9 <= MAX_AGE_S;
         headingRad = Double.NaN;
-        if (!fresh) return Double.NaN;
-        double forward = blue ? Math.PI : 0.0;
-        return Math.atan2(Math.sin(h - forward), Math.cos(h - forward));
+        if (!ok) return Double.NaN;
+        double f = forward(blue);
+        return Math.atan2(Math.sin(h - f), Math.cos(h - f));
     }
 }

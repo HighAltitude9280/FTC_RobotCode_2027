@@ -38,11 +38,16 @@ public class FicTeleOp extends LinearOpMode {
 
         // Field-centric "forward" = away from our drivers' wall, from the AUTO's last heading (the IMU was just zeroed
         // at that same heading). Without a recent AUTO it stays "where the robot faces now"; Options re-centres.
-        double offset = FicHeadingHandoff.takeOffset(isBlueAlliance());
+        // The saved alliance wins: the drivers stand where they stood in the AUTO, whichever TeleOp was picked.
+        boolean frameBlue = FicHeadingHandoff.fresh() ? FicHeadingHandoff.savedBlue() : isBlueAlliance();
+        double offset = FicHeadingHandoff.takeOffset();
         String headingFrom = "INIT (forward = where the robot faces; Options re-centres)";
         if (!Double.isNaN(offset)) {
             robot.drivetrain.setFieldOffsetRadians(offset);
-            headingFrom = String.format("AUTO (%.0f deg from forward)", Math.toDegrees(offset));
+            headingFrom = String.format("AUTO %s (%.0f deg from forward)", frameBlue ? "BLUE" : "RED",
+                    Math.toDegrees(offset));
+            if (frameBlue != isBlueAlliance()) headingFrom += " - WRONG TELEOP: this one is "
+                    + (isBlueAlliance() ? "BLUE" : "RED");
         }
 
         try {
@@ -63,6 +68,8 @@ public class FicTeleOp extends LinearOpMode {
             while (opModeIsActive()) {
 
                 robot.periodic();
+                // a re-INIT of this TeleOp keeps the drivers' frame
+                FicHeadingHandoff.saveDriverFrame(robot.drivetrain.getFieldHeadingRadians(), frameBlue);
 
                 boolean held = driver.isAutoShootRequested();
                 boolean cancel = operator.isAutoCancelRequested();

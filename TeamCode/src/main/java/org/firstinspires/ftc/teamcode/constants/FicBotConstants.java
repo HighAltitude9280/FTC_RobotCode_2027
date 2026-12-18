@@ -221,8 +221,10 @@ public final class FicBotConstants {
     @Configurable   // Panels: USE_IN_AUTO on once FicScoopFlowerTest pulls the FLOWER's POLLEN on the robot
     public static final class Scoop {
         public static final String SERVO_NAME = "scoop";           // CH servo 1
-        /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point, press,
-         *  back out, up. Off until the pala is on the robot and its test passes (Kanban 3.3, 18-dec). */
+        /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point, the
+         *  AUTO's own Pedro press (3 in past the FLOWER for FLOWER_PULL_S), back out, up. It is not the
+         *  FlowerScoopManeuver of the pala test and the TeleOp (no soft contact): only DEPLOY_S and STOW_BACK_M come
+         *  from FlowerPickup. Off until the pala is on the robot and pulls the POLLEN (Kanban 3.3, 18-dec). */
         public static boolean USE_IN_AUTO = false;
         // Pala A (short arm, pivot on the intake axle): stowed at 100 deg, down at -23.2 deg (CAD),
         // a 123.2 deg stroke through a 40T:40T gear (1:1). With a 270 deg servo range [inferido] that is
@@ -254,11 +256,11 @@ public final class FicBotConstants {
         /** Drive power of the approach leg (the test's dpad up/down changes it in init). */
         public static double APPROACH_POWER = 0.30;
         /**
-         * The last this-many metres before the bar touches the ring are driven at {@link #CONTACT_POWER} (~0.25 m/s against 0.45), so
-         * the pala does not hit the FLOWER at the approach speed (Joaquin, 18-dec). 0 = one leg at the approach power
-         * (the 15-dec maneuver). Calibrated FLOWER twin, pala v9, seeds 20-69: all 4 in with a wheel touch in 27/50 at
-         * 0.60 m/s, 29 at 0.45, 25 at 0.35, 31 at 0.25: the contact speed does not change the pickup within the noise
-         * [twin, not validated on the robot; it does not pass at any speed].
+         * The last this-many metres before the bar touches the ring are driven at {@link #CONTACT_POWER} (~0.25 m/s
+         * against 0.45), so the pala does not hit the FLOWER at the approach speed (Joaquin, 18-dec). 0 = one leg at
+         * the approach power (the 15-dec maneuver). Twin only, and with another maneuver (constant speed, then a full-power push): pala
+         * v9, seeds 20-69, all 4 in with a wheel touch in 27/50 at 0.60 m/s, 29 at 0.45, 25 at 0.35, 31 at 0.25, so the
+         * contact speed did not change the pickup within the noise there [inferido; not on the robot].
          */
         public static double CONTACT_ZONE_M = 0.08;
         public static double CONTACT_POWER = 0.18;

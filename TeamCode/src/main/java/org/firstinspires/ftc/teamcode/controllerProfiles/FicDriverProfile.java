@@ -132,12 +132,13 @@ public class FicDriverProfile {
      * Driver A held: the pala pickup at a FLOWER ({@link FlowerScoopManeuver}, values in Panels as
      * FicBotConstants.FlowerPickup), robot-centric and open loop, from square to the FLOWER about START_GAP_M away.
      * Starts on the press; releasing A, or blocked (AutoShoot, the operator's cancel or reverse), stops the robot and
-     * hands the sticks back. The pala stays where it is (LB raises it; back out first if it is in the FLOWER).
+     * hands the sticks back. The pala stays where it is (LB raises it; back out first if it is in the FLOWER), unless
+     * it was still going down (a short press): then it goes back up.
      *
      * @return whether the maneuver drives the robot this loop (skip the manual intake then)
      */
     public boolean updateFlowerPickup(boolean blocked) {
-        boolean a = gamepad.a;
+        boolean a = gamepad.a && !gamepad.start;          // Start+A binds gamepad 1: never a pickup
         boolean pressed = a && !previousA;
         previousA = a;
         if (flowerPickup == null) {
@@ -149,6 +150,8 @@ public class FicDriverProfile {
         }
         FlowerScoopManeuver.Leg leg = a && !blocked ? flowerPickup.update(flowerClock.seconds()) : null;
         if (leg == null) {
+            // released while the pala was still going down: the robot has not moved, so raise it again
+            if ("deploy".equals(flowerLeg)) robot.scoop.stow();
             flowerPickup = null;
             flowerLeg = "-";
             robot.drivetrain.stop();
