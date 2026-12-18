@@ -311,6 +311,16 @@ public final class FicBotConstants {
         /** Keep the intake running after the pala goes up, for the last POLLEN in the mouth [supuesto]. */
         public static double TAIL_S = 1.0;
 
+        // ---- AUTO (FicThreeTipAuto.pull()): from the pre point 8 in before the FLOWER, all at CONTACT_POWER, then ----
+        // ---- PUSH_POWER until the pull time ends. APPROACH_POWER is not used there: the pre point is already close. ----
+        /** Before driving in: hold the pre point until the heading is within this of the FLOWER's (intake parallel to the
+         *  frame, head-on), at most AUTO_SQUARE_MAX_S [supuesto]. */
+        public static double AUTO_SQUARE_DEG = 2.0;
+        public static double AUTO_SQUARE_MAX_S = 0.5;
+        /** Side correction on the way in, power per inch off the FLOWER's line, capped [supuesto]. Off once pressing. */
+        public static double AUTO_SIDE_KP = 0.05;
+        public static double AUTO_SIDE_MAX = 0.15;
+
         private FlowerPickup() {}
     }
 

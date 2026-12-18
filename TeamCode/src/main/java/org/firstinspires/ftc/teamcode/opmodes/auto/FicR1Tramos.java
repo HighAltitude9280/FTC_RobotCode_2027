@@ -21,8 +21,8 @@ import java.util.Locale;
  *    out at CHASSIS_PARK_S). The pauses are left out of the route clock t().
  *  - the creeps (partner pre-loads, GARDEN) are the real ones with the intake off: forward at CREEP_POWER until the
  *    stop coordinate, a stall (a wall, the partner, balls) or their timeout. Their stop coordinate lies past the wall,
- *    so the target shown is the wall contact (WALL_CONTACT_IN). The FLOWER pulls press toward 3 in past the FLOWER pose
- *    for FLOWER_PULL_S, as the real pull: with a FLOWER there the body stops ~2 in short, at its base.
+ *    so the target shown is the wall contact (WALL_CONTACT_IN). The FLOWER pulls are the real pull() (square at the pre
+ *    point, in at CONTACT_POWER, FLOWER_PRESS_S on the base): with a FLOWER there the body stops ~0.5 in short, at its base.
  *  - at a pause it holds the pose it reached (a pull would otherwise keep pushing the FLOWER); the next segment starts
  *    from there, as the real route starts each leg from the robot's pose.
  *
