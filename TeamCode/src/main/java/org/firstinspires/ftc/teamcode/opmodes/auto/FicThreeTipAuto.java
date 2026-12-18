@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
+import org.firstinspires.ftc.teamcode.util.RunLog;
+
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
@@ -48,6 +50,8 @@ import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
  * intake and camera off, the time checks off, and a pause at the end of each segment (see segment()).
  */
 public abstract class FicThreeTipAuto extends LinearOpMode {
+    /** Per-loop CSV of the real AUTO (not in step mode: the Tramos OpModes keep their own log). */
+    private RunLog autoLog;
     public enum Partner { TOP, BOTTOM, NONE }
     /** How a TOP partner lays its 4 pre-loads: ROW along its face toward the LOADING ZONE (default), or a column on its
      *  inner face taken nose in (COLUMN_FRONT) or in a pass alongside it (COLUMN_PASS). BOTTOM and no-show: ROW. */
@@ -383,6 +387,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
                 follower.setPose(pose(placed));
                 follower.update();
             }
+            if (!stepMode) {
+                autoLog = RunLog.open(getClass().getSimpleName(), "step", "event", "volleys", "x_in", "y_in", "h_deg",
+                        "target_rpm", "rpm", "cell", "look_best", "look_frames");
+                autoLog.header("alliance", isBlue() ? "BLUE" : "RED");
+            }
             clock.reset();
             onStart();
             // the flywheel stays at speed the whole AUTO (the first volley is at the first CELL)
@@ -397,6 +406,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             follower.stop();
             while (opModeIsActive()) loop("done");
         } finally {
+            if (autoLog != null) autoLog.close();
             robot.stopAll();
             follower.stop();
             follower.update();
@@ -455,6 +465,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (riseCell >= 0 && t() >= riseFromT && robot.limelight.isNewFrame() && robot.limelight.hasFreshResult())
             for (int id : tagsOf(riseCell == 0)) if (robot.limelight.tagTyDeg(id) > SHORT_TY_DEG) riseUpT = t();
         double[] r = red(follower.pose());
+        if (autoLog != null) {
+            autoLog.row(step, event, volleys, r[0], r[1], r[2], robot.shooter.getTargetRPM(),
+                    robot.shooter.getCurrentRPM(), firstUp ? "FIRST" : "SECOND", lookBest, lookFrames);
+            telemetry.addData("run", autoLog.fileName());
+        }
         telemetry.addData("step", step);
         telemetry.addData("t", "%.2f", t());
         telemetry.addData("rpm", "%.0f", robot.shooter.getCurrentRPM());
