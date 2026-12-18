@@ -580,15 +580,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         if (carried <= 0) return false;                         // nothing to shoot (a spare already took the load)
         boolean first = firstUp;
         double[] aim = aimFor(first);
-        if ((!chassisOnly && t() > LAST_RELEASE_S) || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
-        double[] here = red(follower.pose());
-        if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0) {                                  // no zero-length leg
-            double timeout = Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0);
-            // QUALIS: a leg that runs late (blocked) gives up when the volley and PARK would no longer fit.
-            if (mode == Mode.QUALIS && !chassisOnly) timeout = Math.min(timeout, Math.max(0.5, AUTO_S - PARK_MARGIN_S - parkTravelS(aim) - VOLLEY_S - t()));
-            travel(pose(aim), timeout);
-            if (!fits(VOLLEY_S, aim)) return false;
-        }
+        if (!approachShot(aim, travelTimeoutS)) return false;
         int r = volley(aim, first, true, carried);
         // Down, but no TIP of ours can have lowered it: the last one was seen to rise (no suspect) and this CELL is short
         // of a TIP. A blinded camera is likelier than a TIP we did not count (only a partner's could be), so it looks
@@ -603,6 +595,25 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         fallbacks++;
         event = "fallback " + (first ? "FIRST" : "SECOND") + " down -> " + (first ? "SECOND" : "FIRST");
         return recover(first, aim, mayUnload);
+    }
+
+    /** A single full-volley attempt at the CELL specified by the route. */
+    protected void shootAt(boolean first, double travelTimeoutS) {
+        double[] aim = aimFor(first);
+        if (carried > 0 && approachShot(aim, travelTimeoutS)) volley(aim, first, true, carried);
+    }
+
+    private boolean approachShot(double[] aim, double travelTimeoutS) {
+        if ((!chassisOnly && t() > LAST_RELEASE_S) || !fits(travelS(red(follower.pose()), aim) + VOLLEY_S, aim)) return false;
+        double[] here = red(follower.pose());
+        if (Math.hypot(here[0] - aim[0], here[1] - aim[1]) > 2.0) {                                  // no zero-length leg
+            double timeout = Math.max(travelTimeoutS, 1.5 * travelS(here, aim) + 1.0);
+            // QUALIS: a leg that runs late (blocked) gives up when the volley and PARK would no longer fit.
+            if (mode == Mode.QUALIS && !chassisOnly) timeout = Math.min(timeout, Math.max(0.5, AUTO_S - PARK_MARGIN_S - parkTravelS(aim) - VOLLEY_S - t()));
+            travel(pose(aim), timeout);
+            if (!fits(VOLLEY_S, aim)) return false;
+        }
+        return true;
     }
 
     /** The CELL `first` (believed up, aimed from `aim`) is down, so the other one is up: shoot it what it still lacks and
@@ -874,7 +885,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** The time half of worth(): the pickup's volley still opens before LAST_RELEASE_S (QUALIS: with PARK after it). */
     protected boolean inTime(double[] start, double workS, double[] end) {
         if (chassisOnly) return true;
-        double[] aim = aimFor(firstUp);
+        return inTime(start, workS, end, firstUp);
+    }
+
+    protected boolean inTime(double[] start, double workS, double[] end, boolean first) {
+        double[] aim = aimFor(first);
         double toVolley = travelS(red(follower.pose()), start) + workS + travelS(end, aim);
         return t() + toVolley + SETTLE_S + LOOK_S <= LAST_RELEASE_S && fits(toVolley + VOLLEY_S, aim);
     }
@@ -887,9 +902,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
 
     /** worth() for a FLOWER pull (pull()). */
     protected boolean worthPull(double[] at, int ballsComing) {
+        return worth(beforeFlower(at), FLOWER_PULL_S, at, ballsComing);
+    }
+
+    protected double[] beforeFlower(double[] at) {
         double h = Math.toRadians(at[2]);
-        double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
-        return worth(pre, FLOWER_PULL_S, at, ballsComing);
+        return new double[]{at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
     }
 
     /** worth() for the GARDEN (garden()). From the first CELL's shot pose (R1's TIP 3) it uses the measured cycle,
@@ -994,7 +1012,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  the push (twin: < 1 in drift over the whole AUTO without one), and a wrong contact constant cost 1 in. */
     protected void pull(double[] at) {
         double h = Math.toRadians(at[2]);
-        double[] pre = {at[0] - PRE_FLOWER_IN * Math.cos(h), at[1] - PRE_FLOWER_IN * Math.sin(h), at[2]};
+        double[] pre = beforeFlower(at);
         travel(pose(pre), 1.5 * travelS(red(follower.pose()), pre) + 1.0);
         if (riseCell >= 0) riseFromT = t() + FLOWER_PULL_S - SHORT_WINDOW_S;
         if (!chassisOnly) robot.intake.intakeIn();
