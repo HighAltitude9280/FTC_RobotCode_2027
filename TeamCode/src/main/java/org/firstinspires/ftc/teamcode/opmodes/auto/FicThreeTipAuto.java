@@ -14,7 +14,6 @@ import java.util.Arrays;
 import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
-import org.firstinspires.ftc.teamcode.opmodes.test.FicScoopFlowerTest;
 import org.firstinspires.ftc.teamcode.pedro.FicPedroConstants;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 
@@ -1044,7 +1043,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             // Down at the pre point, not on the way: down, the bar reaches ~0.16 m past the front.
             robot.scoop.deploy();
             ElapsedTime d = new ElapsedTime();
-            while (opModeIsActive() && d.seconds() < FicScoopFlowerTest.DEPLOY_S) loop("scoop down");
+            while (opModeIsActive() && d.seconds() < FicBotConstants.FlowerPickup.DEPLOY_S) loop("scoop down");
         }
         Pose press = pose(new double[]{at[0] + FLOWER_PRESS_PAST_IN * Math.cos(h), at[1] + FLOWER_PRESS_PAST_IN * Math.sin(h), at[2]});
         follower.follow(Paths.line(follower.pose(), press).constant(press));
@@ -1052,9 +1051,9 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         while (opModeIsActive() && w.seconds() < FLOWER_PULL_S) loop("pull");
         if (scoop) {
             // Back out before raising it: raised in the Retrieval Opening, the bar hooks the middle ring and the servo
-            // stalls (FicScoopFlowerTest.STOW_BACK_M, from where the robot stopped). The intake keeps running.
+            // stalls (FicBotConstants.FlowerPickup.STOW_BACK_M, from where the robot stopped). The intake keeps running.
             double[] r = red(follower.pose());
-            double back = FicScoopFlowerTest.STOW_BACK_M / 0.0254;
+            double back = FicBotConstants.FlowerPickup.STOW_BACK_M / 0.0254;
             drive(pose(new double[]{r[0] - back * Math.cos(h), r[1] - back * Math.sin(h), at[2]}), 1.5);
             robot.scoop.stow();
         }

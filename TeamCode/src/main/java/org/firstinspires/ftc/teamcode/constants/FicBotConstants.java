@@ -242,6 +242,63 @@ public final class FicBotConstants {
     }
 
     /**
+     * The pala pickup at a FLOWER (commands/fic/FlowerScoopManeuver), timed and open loop: down, a fast approach, a
+     * slower contact leg, push, optional unjam, back out, up, optional collect, tail. Used by FicScoopFlowerTest and
+     * by the TeleOp (driver A held). Every value is live in Panels; the leg times follow from the powers through
+     * {@link #MPS_PER_POWER}, so lowering a power does not stop the robot short of the FLOWER.
+     */
+    @Configurable   // Panels: tune the pickup on the robot with FicScoopFlowerTest (18-dec)
+    public static final class FlowerPickup {
+        /** Front to the FLOWER's lower ring at the start (from a match video: ~0.35 m). */
+        public static double START_GAP_M = 0.35;
+        /** Drive power of the approach leg (the test's dpad up/down changes it in init). */
+        public static double APPROACH_POWER = 0.30;
+        /** The last this-many metres before the ring are driven at {@link #CONTACT_POWER}, so the pala does not hit
+         *  the FLOWER at the approach speed. 0 = one leg at the approach power (the 15-dec maneuver). */
+        public static double CONTACT_ZONE_M = 0.0;
+        public static double CONTACT_POWER = 0.30;
+        /**
+         * Open-loop speed per unit power past the deadband: v = MPS_PER_POWER * (power - DEADBAND_POWER). Twin, open
+         * field: 0.25 -> 0.35 m/s, 0.35 -> 0.51, 0.45 -> 0.67 (fit: zero at 0.03); scaled so that 0.30 gives 0.45 m/s,
+         * the speed of the match video [calculo, twin]. On the robot, check the speed on video and adjust this.
+         */
+        public static double MPS_PER_POWER = 1.67;
+        public static double DEADBAND_POWER = 0.03;
+        /** Keep the contact power this long past the nominal arrival, so the contact happens under power [supuesto]. */
+        public static double APPROACH_EXTRA_S = 0.4;
+        /** Pala A down: 123.2 deg at 0.25 s/60 deg = 0.51 s, plus margin [supuesto]. Also the stow wait. */
+        public static double DEPLOY_S = 0.6;
+        /** Pala B: 173.7 deg at 0.25 s/60 deg = 0.72 s, plus margin [supuesto]. */
+        public static double DEPLOY_DUAL_S = 0.8;
+        /** Keep pushing against the FLOWER after reaching it, at a light power (no wheel spin) [supuesto]. */
+        public static double PUSH_S = 0.8;
+        public static double PUSH_POWER = 0.10;
+        /** Unjam: back off this far and drive in again, this many times [supuesto]. */
+        public static boolean UNJAM = true;
+        public static double UNJAM_BACK_M = 0.05;
+        public static int UNJAM_TIMES = 2;
+        /**
+         * Back out this far before raising the pala. Down, the bar reaches ~0.16 m past the front and slides into the
+         * FLOWER's Retrieval Opening; raised there, it hooks the underside of the middle ring (97 mm up) and the servo
+         * stalls (seen in the twin with both palas). The robot stops ~0.10 m short of the ring, so back out 0.20 m to
+         * take the bar's leading edge past the ring's outer edge, with margin [calculo, twin].
+         */
+        public static double STOW_BACK_M = 0.20;
+        /** Pala B: its high pivot swings the bar ~0.08 m forward on the way up and its shorter bar lets the robot get
+         *  ~0.08 m closer: back out 0.30 m [calculo, twin]. */
+        public static double STOW_BACK_DUAL_M = 0.30;
+        /** Power of the back-out and of the collect leg. */
+        public static double BACK_POWER = 0.30;
+        /** Collect: after raising the pala, drive back in with the intake this much past the back-out [supuesto]. */
+        public static boolean COLLECT = true;
+        public static double COLLECT_EXTRA_S = 0.3;
+        /** Keep the intake running after the pala goes up, for the last POLLEN in the mouth [supuesto]. */
+        public static double TAIL_S = 1.0;
+
+        private FlowerPickup() {}
+    }
+
+    /**
      * Limelight 3A on a printed bracket on Fic's goBILDA beam (1121 + 1143) between the Main plates, holes A1/A2.
      * Study and mount: see the team knowledge base.
      */
