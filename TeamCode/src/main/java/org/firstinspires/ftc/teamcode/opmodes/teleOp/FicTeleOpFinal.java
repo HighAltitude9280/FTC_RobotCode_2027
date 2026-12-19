@@ -27,8 +27,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * <ul>
  *   <li>Sticks: field-centric from AUTO all match (left = move, right X = turn). Options re-centres. Share/Back
  *       toggles robot-centric (and back). RB slows the drive.</li>
- *   <li>RT held: hold the press position (never the heading: only LT turns the robot), pulse the indexer in reverse,
- *       then spin up and open the gate on speed.
+ *   <li>RT held: only the shooter, the indexer and the gate (the sticks keep driving): pulse the indexer in reverse,
+ *       then spin up and open the gate on speed. Releasing RT closes the gate and turns the shooter and indexer off.
  *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
  *   <li>LT held: the left stick still drives (no position hold); the robot aims with the Limelight at our alliance's CELL in the robot's half of the
  *       field (audience half: the CELL by our drivers' wall's side, SHOOT_FIRST's; far half: SHOOT_SECOND's), from the
@@ -182,6 +182,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 boolean lt = gamepad1.left_trigger > TRIGGER_THRESHOLD;
                 if (shot != Shot.NONE && !(shot == Shot.RT ? rt : lt)) {
                     gateOpen = false;
+                    if (shot == Shot.RT) {   // releasing RT turns the shooter and the indexer off (Tupu, 19-dec)
+                        idleEnabled = false;
+                        intakeMode = IntakeMode.OFF;
+                        manualPulseUntil = 0;
+                        record("rt_release", now);
+                    }
                     shot = Shot.NONE;
                 }
                 if (!rt && !lt) armed = true;
@@ -201,8 +207,11 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                     // the press-heading hold spun it on the field).
                     // Only RT holds the position (Tupu, 19-dec): with LT the driver keeps moving with the left stick
                     // while the aim owns the heading, whatever the flywheel is doing.
-                    if (shot == Shot.RT) holdPose(0.0);
-                    else {
+                    // RT only runs the shooter, the indexer and the gate (Tupu, 19-dec): the driver keeps the chassis.
+                    if (shot == Shot.RT) {
+                        double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
+                        drive(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale, gamepad1.right_stick_x * scale);
+                    } else {
                         double turn = ltTurn(now);
                         double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
                         drive(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale,
