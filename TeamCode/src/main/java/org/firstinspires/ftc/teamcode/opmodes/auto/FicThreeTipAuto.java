@@ -287,6 +287,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  fired (holdAim), so the belief, and with it every path, follows a clean QUALIS run. No time check skips a step
      *  or cuts a leg (fits(), inTime(), LAST_RELEASE_S, park()). */
     protected boolean chassisOnly = false;
+    /** Current draw of the hubs and motors, logged every loop (Tupu, 19-dec: the fuse blew). */
+    private org.firstinspires.ftc.teamcode.util.FicCurrentMonitor amps;
     /** Step mode (Tramos): R1's route calls segment() at each step; the subclass pauses there. */
     protected boolean stepMode = false;
     /** Step mode, starting from a later segment: the segments before it do not move (drive, chain, creep, pull and the
@@ -394,6 +396,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     @Override
     public void runOpMode() {
         robot = new FicBotContainer(hardwareMap);
+        amps = new org.firstinspires.ftc.teamcode.util.FicCurrentMonitor(hardwareMap, getClass().getSimpleName());
         follower = FicPedroConstants.create(hardwareMap);
         FicStartCorrection.reset();
         follower.setPose(pose(placedPose()));
@@ -431,6 +434,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             while (opModeIsActive()) loop("done");
         } finally {
             if (autoLog != null) autoLog.close();
+            if (amps != null) amps.close();
             robot.stopAll();
             follower.stop();
             follower.update();
@@ -479,6 +483,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     /** One control cycle: subsystems, follower, telemetry. */
     protected void loop(String what) {
         robot.periodic();
+        if (amps != null) amps.update();
         follower.update();
         FicHeadingHandoff.save(follower.pose().x(), follower.pose().y(), follower.pose().heading(), isBlue());   // for the TeleOp's field-centric "forward"
         if (watchCell >= 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isNewFrame()

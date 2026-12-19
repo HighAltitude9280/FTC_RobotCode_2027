@@ -31,6 +31,8 @@ public class FicSubsystemTest extends LinearOpMode {
     @Override
     public void runOpMode() {
         FicBotContainer robot = new FicBotContainer(hardwareMap);
+        org.firstinspires.ftc.teamcode.util.FicCurrentMonitor amps =
+                new org.firstinspires.ftc.teamcode.util.FicCurrentMonitor(hardwareMap, "FicSubsystemTest");
         TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
         telemetry.addData("init", "ok");
         telemetry.addLine("sticks drive | A gate | LB scoop | Y shooter | hold RB/B intake in/out | speeds in Panels");
@@ -57,6 +59,8 @@ public class FicSubsystemTest extends LinearOpMode {
                 robot.drivetrain.driveRobotCentric(-gamepad1.left_stick_y * DRIVE_SCALE,
                         gamepad1.left_stick_x * DRIVE_SCALE, gamepad1.right_stick_x * DRIVE_SCALE);
 
+                amps.update();
+                amps.addTelemetry(telemetry);
                 LimelightIOInputs ll = robot.limelight.getInputs();
                 telemetry.addData("gate", robot.gate.isOpen());
                 telemetry.addData("gate position", "%.3f", robot.gate.getPosition());
@@ -82,6 +86,7 @@ public class FicSubsystemTest extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
+            amps.close();
             robot.stopAll();
         }
     }

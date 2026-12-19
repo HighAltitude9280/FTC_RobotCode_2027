@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.pedro.FicImuLocalizer;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
+import org.firstinspires.ftc.teamcode.util.FicCurrentMonitor;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
@@ -73,6 +74,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private FicImuLocalizer odometry;
     private Servo gateServo;
     private RunLog log;
+    private FicCurrentMonitor amps;
     private FicTeleOpAim vision;
     private IntakeMode intakeMode = IntakeMode.OFF;
     private Shot shot = Shot.NONE;
@@ -96,6 +98,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     @Override
     public void runOpMode() {
         robot = new FicBotContainer(hardwareMap);
+        amps = new FicCurrentMonitor(hardwareMap, "FicTeleOpFinal");
         odometry = new FicImuLocalizer(hardwareMap);
         gateServo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
 
@@ -179,6 +182,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("LT cell", cellText);
                 telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
+                amps.update();
+                amps.addTelemetry(telemetry);
                 telemetry.update();
             }
         } finally {
@@ -187,6 +192,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             lastGateCommand = Double.NaN;
             writeGate();
             log.close();
+            amps.close();
         }
     }
 
