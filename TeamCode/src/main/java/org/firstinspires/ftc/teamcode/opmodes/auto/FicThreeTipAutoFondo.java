@@ -25,6 +25,18 @@ public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
 
     { partner = Partner.BOTTOM; }   // the partner's PARK end is the BOTTOM: we park at the TOP
 
+    /** PARK (RED Pedro in), beside a Fic Pared partner (twin, 19-dec). y: the TOP end of the LOADING ZONE (y 94.5..117.2),
+     *  1.7 in clear of Fic Pared parked at its BOTTOM (y 100, 16.7 in wide: up to 108.4) and 7.1 in into the zone (the
+     *  shared PARK_Y_PARTNER_BOTTOM, 111, overlapped it by 6 in). x: Fic Pared goes up its lane (x 28, from x 19.6) to
+     *  FAR_WALL at ~12 s, after this robot has parked: at PARK_X (14, to x 22.5) it pushed it 9 in out of the zone.
+     *  At 10.5 it is 1.6 in clear of the lane and 2.0 in off the side wall (LEAVE). */
+    static final double FONDO_PARK_X = 10.5, FONDO_PARK_Y = 118.5;
+
+    @Override
+    protected double[] parkPose() {
+        return new double[]{FONDO_PARK_X, FONDO_PARK_Y, 180.0};
+    }
+
     @Override
     protected String routeName() { return "Fondo"; }
 

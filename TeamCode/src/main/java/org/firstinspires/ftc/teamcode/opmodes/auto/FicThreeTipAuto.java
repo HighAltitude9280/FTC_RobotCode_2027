@@ -450,13 +450,23 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected double parkTravelS(double[] from) {
         double[] g = parkPose();
         if (!parkSideStep(from, g)) return travelS(from, g);
-        double[] side = {from[0], g[1], from[2]};
+        double[] side = parkTurnFirst(from) ? new double[]{PARK_TURN_X_IN, g[1], g[2]} : new double[]{from[0], g[1], from[2]};
         return PARK_BASE_S + (pathIn(from, side) + pathIn(side, g)) / PARK_IN_PER_S;
     }
 
     /** A short leg to PARK first slides along the zone to the PARK's y, holding its heading, and only then turns into the
      *  zone: turning on the way swept a corner into a partner parked at the zone's other end (corner up to ~12 in from
      *  the center; twin: R1/R2/R3 red, partner parking at the far end, wedged against it for up to 10 s). */
+    /** From far out in the field (FAR_WALL, x ~58) the side step went down at that x holding its heading, then turned
+     *  90 deg on the 44 in leg into the zone: that turn swept a corner into a partner parked at the TOP end (Fic Fondo
+     *  at y 118.5, twin 19-dec: pushed 9 in, out of the zone). From there it goes instead to PARK_TURN_X_IN at the
+     *  PARK's y, turning on the way (far from the zone), and slides in square. */
+    static final double PARK_TURN_X_IN = 28.0;
+
+    private static boolean parkTurnFirst(double[] from) {
+        return from[0] > PARK_TURN_X_IN + 6.0;
+    }
+
     private static boolean parkSideStep(double[] from, double[] g) {
         return Math.abs(g[1] - from[1]) < 30.0 && Math.abs(g[1] - from[1]) > 2.0 && Math.abs(g[0] - from[0]) > 2.0;
     }
@@ -476,7 +486,8 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         step = "park";
         double[] f = red(follower.pose()), g = parkPose();
         double timeout = chassisOnly ? CHASSIS_PARK_S : Math.max(1.0, AUTO_S - t() - 0.1);
-        if (parkSideStep(f, g)) chain(timeout, new double[]{f[0], g[1], f[2]}, g);
+        if (parkSideStep(f, g) && parkTurnFirst(f)) chain(timeout, new double[]{PARK_TURN_X_IN, g[1], g[2]}, g);
+        else if (parkSideStep(f, g)) chain(timeout, new double[]{f[0], g[1], f[2]}, g);
         else travel(pose(g), timeout);
     }
 

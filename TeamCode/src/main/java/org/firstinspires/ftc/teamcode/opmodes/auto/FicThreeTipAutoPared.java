@@ -38,6 +38,9 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      * the base and 2.2 in to the centre line (70.6); heading 86.6 aims the shooter at the mouth (57.8, 91.7). It comes
      * in straight up from FAR_WALL_ENTRY, below the base, so the diagonal leg does not cut the base's corner. */
     static final double[] FAR_WALL_ENTRY = {60.0, 116.0, 86.6};
+    /** Where the climb to FAR_WALL leaves the lane: low enough that the robot (8.4 in to each side) clears a partner parked
+     *  at the TOP end of the LOADING ZONE (from y ~110). */
+    static final double[] FAR_WALL_LANE_EXIT = {LANE_X_IN, 100.0, 90.0};
     /* Tupu, 19-dec: the third volley at the same distance as the first (~41 in from the wall to the CELL's mouth).
      * Mouth of the second CELL at (57.8, 91.7) [mirror of the first's ~49.5 through the field centre]. x 58.6: at 60.1 (the
      * gap's middle) blue crossed the centre line in 3 of 5 twin runs (G402); 58.6 leaves 0.5 in to the far FLOWER (x <= 49.6)
@@ -202,7 +205,13 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     protected boolean wallVolley(double travelTimeoutS) {
         farWallShot = true;
         if (!firstUp && !fitsFarWall()) { event = "no time for the far wall: PARK"; return false; }
-        if (!firstUp) travel(pose(FAR_WALL_ENTRY), 6.0);   // up the lane to below the far FLOWER, then straight up
+        if (!firstUp) {
+            // Up the lane only to FAR_WALL_LANE_EXIT, then diagonally to below the far FLOWER, then straight up. Up the lane
+            // to the ENTRY's y (116) its side reached x 19.6 at y 108-124 and the turn out swept a corner further: it
+            // pushed a partner parked at the TOP end of the LOADING ZONE (Fic Fondo, to x 19.0) into the wall (twin, 19-dec).
+            if (red(follower.pose())[1] < FAR_WALL_LANE_EXIT[1] - 6.0) travel(pose(FAR_WALL_LANE_EXIT), 6.0);
+            drive(pose(FAR_WALL_ENTRY), 3.0);
+        }
         shoot(travelTimeoutS);
         return true;
     }
