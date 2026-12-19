@@ -31,7 +31,12 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      *  only x that clears both the far FLOWER (x <= 49.6) and the centre line (70.6) leaves ~2 in a side; blue crossed
      *  the centre line in 4 of 10 runs (twin, 19-dec, G402). At y 127.0 the robot's top (135.5) passes under the FLOWER's
      *  base (y >= 136.2), so x stays on the HIVE's 57.8 with 4.4 in to the centre line. 35 in to the mouth. */
-    static final double[] FAR_WALL = {57.8, 127.0, 90.0};
+    static final double[] FAR_WALL = {58.6, 132.0, 88.9};
+    /* Tupu, 19-dec: the third volley at the same distance as the first (~41 in from the wall to the CELL's mouth).
+     * Mouth of the second CELL at (57.8, 91.7) [mirror of the first's ~49.5 through the field centre]. x 58.6: at 60.1 (the
+     * gap's middle) blue crossed the centre line in 3 of 5 twin runs (G402); 58.6 leaves 0.5 in to the far FLOWER (x <= 49.6)
+     * and 3.5 in to the centre line (70.6); heading 88.9 aims the shooter at the mouth; y 132.0 keeps the corner 0.5 in off
+     * the wall: 40.3 in to the mouth, 0.7 in short of the first volley's. Closer, the corner reaches the wall. */
     /** Volley 2 also from FAR_WALL instead of SHOOT_SECOND (twin, 19-dec, 20 seeds: red 1/20 with 2 TIPs, its 4 balls
      *  out; off). */
     static final boolean SHOT2_FAR_WALL = false;
@@ -41,11 +46,15 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     static final double SECOND_RPM = 2170.0;
     /** Flywheel target from FAR_WALL [twin, 19-dec: 2200-2260 all miss 2.8-12 %, short and long; the pose, not the
      *  number]. */
-    static final double FAR_WALL_RPM = 2200.0;
+    static final double FAR_WALL_RPM = 2160.0;   // the first volley's RPM_FIRST: same distance (Tupu, 19-dec)
     /** The third volley from FAR_WALL when it fits (Joaquin's choice) or always from SHOOT_SECOND. Off: in the twin
      *  (19-dec, 50 seeds a side) the far wall made >= 2 TIPs in 86 % / 78 % (red / blue) of the runs, SHOOT_SECOND at
      *  SECOND_RPM in 88 % / 94 %; the 35 in shot from the far wall scatters both short and long. */
-    static final boolean SHOT3_FAR_WALL = false;
+    static final boolean SHOT3_FAR_WALL = true;   // Tupu, 19-dec: the third volley from the wall, like the first
+
+    /** Our PARK end defaults to the BOTTOM (toward the audience; Tupu, 19-dec): partner TOP. Dpad up/left in init
+     *  still pick TOP / CENTRE. */
+    { partner = Partner.TOP; }
 
     /** True until the pre-load volley: the first CELL is aimed from START. */
     protected boolean fromWall = true;
