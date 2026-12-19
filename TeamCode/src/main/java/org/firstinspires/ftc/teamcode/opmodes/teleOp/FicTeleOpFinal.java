@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
 import org.firstinspires.ftc.teamcode.pedro.FicImuLocalizer;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
+import org.firstinspires.ftc.teamcode.subsystems.scoop.ServoScoopIO;
 import org.firstinspires.ftc.teamcode.util.FicCurrentMonitor;
 import org.firstinspires.ftc.teamcode.util.FicHeadingPid;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -39,7 +40,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * <p>Operator (gamepad 2):
  * <ul>
- *   <li>Pala fully manual: LB or RT held lowers it, RB or LT held raises it (SCOOP_RATE); no preset positions.
+ *   <li>Pala fully manual: LB held lowers it, RB held raises it (SCOOP_RATE); no preset positions, nothing moves it at
+ *       INIT or START.
  *       A selects intake; Y selects outtake.</li>
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
@@ -59,6 +61,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     public static boolean USE_DRIVER_AIM = false;
     /** LT held across the field's middle: switch CELL once this far (inches) past it. */
     public static double CELL_SWITCH_IN = 6.0;
+    /** Camera snapshots on LT presses (1st and every 5th), for the exposure. */
+    public static boolean SNAPSHOTS = true;
     public static double DRIVER_AIM_DEG_RED = 0.0, DRIVER_AIM_DEG_BLUE = 0.0;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
@@ -102,7 +106,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private RunLog aimLog;
     private boolean robotCentric = false;
     private int rpmOffset, gateSteps;
-    private double scoopOffset, lastOperatorT = -1;
+    private double scoopPos = Double.NaN, lastOperatorT = -1, lastScoopBeat = -1;
+    private RunLog scoopLog, camLog;
+    private int ltPresses;
+    private double lastFrameMs = Double.NaN;
     private Servo scoopServo;
     private double lastScoopCommand = Double.NaN;
     private boolean poseKnown;
@@ -115,7 +122,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        robot = new FicBotContainer(hardwareMap);
+        // Fully manual pala (Tupu, 19-dec): the container must not stow it at INIT; the TeleOp writes it only on LB/RB.
+        robot = new FicBotContainer(hardwareMap, false, false);
         amps = new FicCurrentMonitor(hardwareMap, "FicTeleOpFinal");
         odometry = new FicImuLocalizer(hardwareMap);
         gateServo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
@@ -140,6 +148,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         telemetry.update();
 
         log = RunLog.open("FicTeleOpFinal", "event", "mode", "shot_s", "heading_deg", "target_rpm");
+        scoopLog = RunLog.open("FicTeleOpFinalScoop", "event", "position", "lb", "rb", "lt", "rt");
+        scoopLog.row("init", fmt(ServoScoopIO.lastCommanded), false, false, "", "");
+        camLog = RunLog.open("FicTeleOpFinalCam", "shot", "connected", "valid", "pipeline", "n_tags", "tag_ids",
+                "tag_area_pct", "tx_deg", "ty_deg", "staleness_ms", "capture_ms", "targeting_ms");
         aimLog = RunLog.open("FicTeleOpFinalAim", "phase", "source", "new_frame", "ll_connected", "tags", "tag_err_deg",
                 "target_deg", "heading_deg", "error_deg", "turn");
         try {
@@ -199,6 +211,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
 
                 writeGate();
                 writeScoop();
+                logCamera(now);
                 robot.intake.setPower(intakePower);
                 telemetry.addData("shoot", shot == Shot.NONE ? "-" : phase.toString().replace('_', '-'));
                 telemetry.addData("rpm", "%.0f / %.0f", robot.shooter.getCurrentRPM(), robot.shooter.getTargetRPM());
@@ -210,8 +223,9 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
                 double mid = (FicBotConstants.Scoop.STOWED_POSITION + FicBotConstants.Scoop.DEPLOYED_POSITION) / 2;
-                telemetry.addData("scoop", lastScoopCommand > mid ? "DOWN" : "up");
-                telemetry.addData("pala (op LB/RT down, RB/LT up)", "%.3f", lastScoopCommand);
+                telemetry.addData("scoop", Double.isNaN(lastScoopCommand) ? "untouched" : lastScoopCommand > mid ? "DOWN" : "up");
+                telemetry.addData("pala (op LB down, RB up)", "%.3f (last sent by any OpMode %.3f)", lastScoopCommand,
+                        ServoScoopIO.lastCommanded);
                 telemetry.addData("drive", robotCentric ? "ROBOT-CENTRIC (Share/Back = field)" : "field-centric");
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("aim target / error", "%.1f / %.1f deg", Math.toDegrees(aimTarget), headingPid.lastErrorDeg());
@@ -232,6 +246,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             log.close();
             amps.close();
             aimLog.close();
+            scoopLog.close();
+            camLog.close();
         }
     }
 
@@ -247,14 +263,24 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
-        // Fully manual pala (Tupu, 19-dec): RB or LT held raises it, LB or RT held lowers it (LB down / RB up as
-        // before), at SCOOP_RATE; it stays
-        // where released. Lower = toward DEPLOYED (the larger position).
+        // Fully manual pala (Tupu, 19-dec): only LB (lower) and RB (raise), held, at SCOOP_RATE; the triggers do not
+        // touch it. Nothing moves it at INIT or START: the first press starts from the last position any OpMode sent
+        // (ServoScoopIO.lastCommanded), else STOWED. Lower = toward DEPLOYED (the larger position).
         double dt = lastOperatorT < 0 ? 0 : Math.min(0.1, now - lastOperatorT);
         lastOperatorT = now;
-        if (gamepad2.right_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
-        if (gamepad2.left_bumper || gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
-        scoopOffset = Range.clip(scoopOffset, -FicBotConstants.Scoop.STOWED_POSITION, 1 - FicBotConstants.Scoop.STOWED_POSITION);
+        boolean lower = gamepad2.left_bumper, raise = gamepad2.right_bumper;
+        if (lower != raise) {
+            if (Double.isNaN(scoopPos)) {
+                double last = ServoScoopIO.lastCommanded;
+                scoopPos = Double.isFinite(last) ? last : FicBotConstants.Scoop.STOWED_POSITION;
+                scoopLog.row("start_from", fmt(scoopPos), lower, raise, fmt(gamepad2.left_trigger), fmt(gamepad2.right_trigger));
+            }
+            scoopPos = Range.clip(scoopPos + (lower ? 1 : -1) * SCOOP_RATE * dt, 0, 1);
+        }
+        if (now - lastScoopBeat >= 0.5) {   // twice a second: proves nothing else moved it, and shows the buttons
+            lastScoopBeat = now;
+            scoopLog.row("beat", fmt(lastScoopCommand), lower, raise, fmt(gamepad2.left_trigger), fmt(gamepad2.right_trigger));
+        }
         if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
         boolean toggleGate = pressed(8, gamepad2.b);
@@ -290,6 +316,14 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             ltCell = quadrantCell();
             vision = new FicTeleOpAim(robot.limelight, frameBlue, ltCell);
             aimTarget = pressPose.heading();
+            // A camera snapshot on the 1st LT and every 5th (Tupu, 19-dec: is the exposure off?). It is an HTTP call to
+            // the Limelight, so it runs on its own thread; the images stay on the camera (its web UI, Snapshots).
+            ltPresses++;
+            if (SNAPSHOTS && (ltPresses == 1 || ltPresses % 5 == 0)) {
+                String name = String.format(java.util.Locale.US, "lt%02d_%s", ltPresses, frameBlue ? "blue" : "red");
+                new Thread(() -> robot.hardware.limelight.captureSnapshot(name)).start();
+                record("snapshot " + name, now);
+            }
         }
         enter(shot == Shot.LT ? Phase.ALIGN : Phase.PULSE, now);
     }
@@ -508,13 +542,29 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         return 0;
     }
 
-    /** Fully manual pala (Tupu, 19-dec): no preset positions; the servo goes where the operator left it. */
+    /** The only writer of the pala servo in this OpMode: nothing until the operator's first LB/RB, then where they
+     *  left it. Every write goes to FicTeleOpFinalScoop.csv. */
     private void writeScoop() {
-        double position = Range.clip(FicBotConstants.Scoop.STOWED_POSITION + scoopOffset, 0, 1);
-        if (position != lastScoopCommand) {
-            scoopServo.setPosition(position);
-            lastScoopCommand = position;
+        if (Double.isNaN(scoopPos) || scoopPos == lastScoopCommand) return;
+        scoopServo.setPosition(scoopPos);
+        lastScoopCommand = scoopPos;
+        ServoScoopIO.lastCommanded = scoopPos;
+        scoopLog.row("write", fmt(scoopPos), gamepad2.left_bumper, gamepad2.right_bumper, fmt(gamepad2.left_trigger),
+                fmt(gamepad2.right_trigger));
+    }
+
+    /** Limelight, every new frame, to judge the exposure (Tupu, 19-dec): tags seen, their area, latency, pipeline. */
+    private void logCamera(double now) {
+        org.firstinspires.ftc.teamcode.subsystems.limelight.LimelightIOInputs in = robot.limelight.getInputs();
+        if (in.frameTimestampMs == lastFrameMs) return;
+        lastFrameMs = in.frameTimestampMs;
+        StringBuilder ids = new StringBuilder(), areas = new StringBuilder();
+        for (int k = 0; k < in.tagIds.length; k++) {
+            ids.append(k > 0 ? " " : "").append(in.tagIds[k]);
+            areas.append(k > 0 ? " " : "").append(String.format(java.util.Locale.US, "%.3f", in.tagAreaPercent[k]));
         }
+        camLog.row(shot, in.connected, in.hasResult, in.pipelineIndex, in.tagIds.length, ids, areas, fmt(in.txDeg),
+                fmt(in.tyDeg), in.stalenessMs, fmt(in.captureLatencyMs), fmt(in.targetingLatencyMs));
     }
 
     private void writeGate() {

@@ -32,6 +32,11 @@ public class FicBotHardware {
 
     /** dualScoop: pala B, two servos ({@link FicBotConstants.Scoop#RIGHT_SERVO_NAME} is only requested then). */
     public FicBotHardware(HardwareMap hardwareMap, boolean dualScoop) {
+        this(hardwareMap, dualScoop, true);
+    }
+
+    /** stowScoop false: the pala servo is not written at construction (TeleOp Final's manual pala). */
+    public FicBotHardware(HardwareMap hardwareMap, boolean dualScoop, boolean stowScoop) {
         drivetrain =
                 new MecanumDrivetrainIO(
                         hardwareMap,
@@ -53,8 +58,8 @@ public class FicBotHardware {
                 FicBotConstants.IntakeIndexer.MOTOR2_NAME, FicBotConstants.IntakeIndexer.MOTOR2_DIRECTION);
         gate = new ServoGateIO(hardwareMap, FicBotConstants.Gate.SERVO_NAME);
         scoop = dualScoop
-                ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME)
-                : new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME);
+                ? new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, FicBotConstants.Scoop.RIGHT_SERVO_NAME, stowScoop)
+                : new ServoScoopIO(hardwareMap, FicBotConstants.Scoop.SERVO_NAME, null, stowScoop);
         limelight = new Limelight3AIO(hardwareMap, FicBotConstants.Limelight.NAME);
     }
 }

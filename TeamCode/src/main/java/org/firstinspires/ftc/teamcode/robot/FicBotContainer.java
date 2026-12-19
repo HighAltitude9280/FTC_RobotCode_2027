@@ -31,7 +31,12 @@ public class FicBotContainer {
 
     /** dualScoop: pala B with two servos (see {@link FicBotHardware}). */
     public FicBotContainer(HardwareMap hardwareMap, boolean dualScoop) {
-        hardware = new FicBotHardware(hardwareMap, dualScoop);
+        this(hardwareMap, dualScoop, true);
+    }
+
+    /** stowScoop false: the pala is not moved at construction (TeleOp Final: fully manual pala). */
+    public FicBotContainer(HardwareMap hardwareMap, boolean dualScoop, boolean stowScoop) {
+        hardware = new FicBotHardware(hardwareMap, dualScoop, stowScoop);
 
         drivetrain = new Drivetrain(hardware.drivetrain);
         shooter = new Shooter(hardware.shooter, ShooterGains.FIC_BOT);
