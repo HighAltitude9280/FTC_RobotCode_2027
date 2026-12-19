@@ -140,15 +140,15 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     protected void route() {
         segment("shoot 1");
         shootAt(true, 2.0);
-        fromWall = false;
+        // Tupu, 19-dec (robot, qualis): every volley from the walls, never the angled SHOOT_FIRST/SHOOT_SECOND, where
+        // the robot got in other teams' way: the first CELL from START, the second from FAR_WALL. No time for that
+        // volley and the PARK after it: straight to PARK.
 
         if (!inTime(beforeFlower(FLOWER_SIDE), pullSeconds(), FLOWER_SIDE, false)) return;
         segment("side flower");
         pull(FLOWER_SIDE);
         segment("shoot 2");
-        farWallShot = SHOT2_FAR_WALL && !firstUp && fitsFarWall();
-        shoot(2.5);
-        farWallShot = false;   // with the look's fallback: the first CELL still up (TIP 1 short) gets what it lacks
+        if (!wallVolley(2.5)) return;
 
         if (!inTime(beforeFlower(FLOWER_FAR), pullSeconds(), FLOWER_FAR, false)) return;
         segment("far flower");
@@ -156,10 +156,16 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         // Back straight out of the base before turning toward the second CELL.
         drive(pose(beforeFlower(FLOWER_FAR)), 1.5);
         segment("shoot 3");
-        farWallShot = SHOT3_FAR_WALL && !firstUp && fitsFarWall();
-        if (farWallShot) event = "shot 3 from the far wall";
-        shoot(3.0);
-        farWallShot = false;
+        wallVolley(3.0);
+    }
+
+    /** A volley from the wall at the CELL believed up (START for the first, FAR_WALL for the second); false (go PARK)
+     *  when the far-wall volley no longer leaves time to PARK. */
+    private boolean wallVolley(double travelTimeoutS) {
+        farWallShot = true;
+        if (!firstUp && !fitsFarWall()) { event = "no time for the far wall: PARK"; return false; }
+        shoot(travelTimeoutS);
+        return true;
     }
 
     /** The far-wall volley still opens before LAST_RELEASE_S and leaves time to PARK after it (QUALIS). */
