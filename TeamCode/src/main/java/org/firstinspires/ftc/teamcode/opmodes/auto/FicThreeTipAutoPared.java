@@ -169,9 +169,23 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         wallVolley(3.0);
     }
 
+    /** Pared Garden (Tupu, 19-dec, no pala): the pre-loads from START, the GARDEN's 4 POLLEN along the audience wall,
+     *  then a volley from the wall at the CELL that is up (START's if the first is still up, else FAR_WALL), then
+     *  PARK. No time for the GARDEN and its volley: straight to PARK. */
+    protected void gardenRoute() {
+        segment("shoot 1");
+        shootAt(true, 2.0);
+        double[] stop = {GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0};
+        if (!inTime(GARDEN_PRE, CREEP_S + DWELL_S, stop)) { event = "no time for the GARDEN: PARK"; return; }
+        segment("garden");
+        garden();
+        segment("shoot 2");
+        wallVolley(2.5);
+    }
+
     /** A volley from the wall at the CELL believed up (START for the first, FAR_WALL for the second); false (go PARK)
      *  when the far-wall volley no longer leaves time to PARK. */
-    private boolean wallVolley(double travelTimeoutS) {
+    protected boolean wallVolley(double travelTimeoutS) {
         farWallShot = true;
         if (!firstUp && !fitsFarWall()) { event = "no time for the far wall: PARK"; return false; }
         if (!firstUp) travel(pose(FAR_WALL_ENTRY), 6.0);   // up the lane to below the far FLOWER, then straight up
