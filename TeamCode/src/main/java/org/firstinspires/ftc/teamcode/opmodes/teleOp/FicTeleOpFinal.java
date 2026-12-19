@@ -24,10 +24,10 @@ import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
  * <p>Operator (gamepad 2):
  * <ul>
  *   <li>LB: scoop down. RB: scoop up.</li>
- *   <li>Dpad down: intake on. Dpad up: outtake on. Both stay on until another dpad press.</li>
- *   <li>Dpad left: everything off except the drive (intake and flywheel to 0 power, gate closed). Any button turns
+ *   <li>Cross (A): intake on. Triangle (Y): outtake on. Both stay on until another of these presses.</li>
+ *   <li>Square (X): everything off except the drive (intake and flywheel to 0 power, gate closed). Any button turns
  *       its subsystem back on.</li>
- *   <li>Dpad right: toggle the gate (ignored while the driver holds RT).</li>
+ *   <li>Circle (B): toggle the gate (ignored while the driver holds RT).</li>
  * </ul>
  */
 @Configurable   // Panels: SHOOT_RPM, SHOOT_INTAKE_POWER, INTAKE_POWER, OUTTAKE_POWER, PRECISION_SCALE
@@ -85,8 +85,10 @@ public class FicTeleOpFinal extends LinearOpMode {
                         gamepad1.right_stick_x * scale);
 
                 // ---- Operator: scoop, intake mode, kill, gate toggle (edges)
-                boolean lb2 = gamepad2.left_bumper, rb2 = gamepad2.right_bumper, up2 = gamepad2.dpad_up,
-                        down2 = gamepad2.dpad_down, left2 = gamepad2.dpad_left, right2 = gamepad2.dpad_right;
+                // Face buttons, same places as the dpad had (18-dec, Tupu): cross = down, triangle = up,
+                // square = left, circle = right (a/y/x/b on the SDK's names).
+                boolean lb2 = gamepad2.left_bumper, rb2 = gamepad2.right_bumper, up2 = gamepad2.y,
+                        down2 = gamepad2.a, left2 = gamepad2.x, right2 = gamepad2.b;
                 if (lb2 && !lastLb2) robot.scoop.deploy();
                 if (rb2 && !lastRb2) robot.scoop.stow();
                 if (down2 && !lastDown2) intakeMode = IntakeMode.IN;
