@@ -9,7 +9,6 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import java.util.Arrays;
 
 import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
 import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
@@ -38,9 +37,10 @@ import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
  *
  * Fallback ("shoot at the CELL that is up"): the AUTO keeps a belief of which CELL is up from what it fired (a volley
  * that dips the flywheel fired its balls; a CELL tips with TIP_NEED POLLEN) and checks it with the Limelight before
- * every volley, from the aim pose: >= UP_TAGS of that CELL's tags in view = up, none for LOOK_DOWN_S with the camera
- * connected = down (twin, 12-dic: from both shot poses, both alliances and both tag layouts; robot, 17-dec: see UP_TAGS). If the CELL it came for is down, it shoots
- * the other one. Before a pickup, a TIP that the balls still to come cannot reach is not worth it: the route parks.
+ * every volley, from the aim pose: >= UP_TAGS of that CELL's tags in view = up; none of them for LOOK_DOWN_S, with the
+ * camera connected and >= UP_TAGS of any other HIVE tag (30-45) seen, = down (twin, 12-dic: from both shot poses, both
+ * alliances and both tag layouts; robot, 17-dec: see UP_TAGS). No tag of either CELL = the camera is blind: it fires at
+ * the CELL it came for (Joaquin, 18-dec). If the CELL it came for is down, it shoots the other one. Before a pickup, a TIP that the balls still to come cannot reach is not worth it: the route parks.
  *
  * A partner beside the LOADING ZONE leaves its 4 pre-loads on the TILES along its face toward the zone, each touching
  * it (G304.G). The drive team asks it to lay them starting ~3.5 in from the side wall [supuesto]: the Fic's centre cannot
@@ -294,7 +294,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected boolean skipping = false;
     /** Seconds spent in step-mode pauses, left out of t(). */
     protected double pausedS = 0.0;
-    private boolean lastBack = false;
+    protected boolean lastBack = false;
     /** Belief: which CELL is up (true = the first, the one SHOOT_FIRST faces) and the POLLEN in each since it rose. */
     protected boolean firstUp = true;
     protected int[] inCell = {0, 0};
@@ -396,8 +396,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         robot = new FicBotContainer(hardwareMap);
         follower = FicPedroConstants.create(hardwareMap);
         FicStartCorrection.reset();
-        double[] initPose = placedPose();
-        follower.setPose(pose(initPose));
+        follower.setPose(pose(placedPose()));
         follower.update();
         try {
             while (!isStarted() && !isStopRequested()) {
@@ -407,11 +406,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
                 idle();
             }
             if (isStopRequested()) return;
-            double[] placed = placedPose();             // the field (or the start segment) may have changed in init
-            if (!Arrays.equals(placed, initPose)) {
-                follower.setPose(pose(placed));
-                follower.update();
-            }
+            // Always set the pose again at START: the field (or the start segment) may have changed in init, and the
+            // odometry keeps whatever the robot was moved during init (robot, 18-dec, blue R1 Tramos: 6.5 min in init,
+            // it believed it was at (70.7, 118.9, 328 deg) instead of (116.3, 132.7, 90 deg) and spun at the start).
+            follower.setPose(pose(placedPose()));
+            follower.update();
             if (!stepMode) {
                 autoLog = RunLog.open(getClass().getSimpleName(), "step", "event", "volleys", "x_in", "y_in", "h_deg",
                         "target_rpm", "rpm", "cell", "look_best", "look_frames");
@@ -584,6 +583,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return n == 0 ? Double.NaN : sum / n;
     }
 
+    private static boolean contains(int[] a, int v) {
+        for (int x : a) if (x == v) return true;
+        return false;
+    }
+
     private int[] tagsOf(boolean first) {
         if (isBlue()) return first ? BLUE_FIRST_TAGS : BLUE_SECOND_TAGS;
         return first ? RED_FIRST_TAGS : RED_SECOND_TAGS;
@@ -715,7 +719,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         follower.hold(target);
         ElapsedTime w = new ElapsedTime();
         double settled = -1;
-        int frames = 0, best = 0;
+        int frames = 0, best = 0, otherBest = 0;
         double onAimS = 0, lastT = t();
         int[] ids = tagsOf(first);
         lookFrames = 0; lookBest = 0;
@@ -751,11 +755,19 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             if (look && onAim && robot.limelight.isNewFrame() && robot.limelight.hasFreshResult()) {
                 int n = 0;
                 for (int id : ids) if (robot.limelight.seesTag(id)) n++;
-                frames++; best = Math.max(best, n); lookFrames = frames; lookBest = best;
+                int m = 0;                               // any other CELL tag (ours or the other alliance's)
+                for (int id = 30; id <= 45; id++) if (!contains(ids, id) && robot.limelight.seesTag(id)) m++;
+                frames++; best = Math.max(best, n); otherBest = Math.max(otherBest, m);
+                lookFrames = frames; lookBest = best;
                 if (best >= UP_TAGS) { confirmed = true; suspect = -1; }
             }
-            boolean down = look && best == 0 && onAimS >= LOOK_DOWN_S && t() - lastVolleyEnd >= TIP_SETTLE_S
-                    && robot.limelight.isConnected();
+            // Down only when the camera is seeing tags, just none of this CELL's (Joaquin, 18-dec: no tag at all is a
+            // blind camera - glare, exposure, a robot in the way, no fresh frame; robot, 18-dec, blue SHOOT_SECOND read
+            // "look 0/0" and fell back - so it fires at the planned CELL). Any other HIVE tag counts as proof, not only
+            // our other CELL's: from SHOOT_SECOND the first CELL is out of view (twin, 19-dec: with only our other CELL's
+            // tags, a short TIP 1 never fell back and the AUTO made 0 TIPs instead of 1).
+            boolean down = look && best == 0 && otherBest >= UP_TAGS && onAimS >= LOOK_DOWN_S
+                    && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isConnected();
             if (down) return -1;
             boolean settledLook = !look || best >= UP_TAGS || !robot.limelight.isConnected()
                     || (onAimS >= (best > 0 ? LOOK_S : LOOK_DOWN_S) && t() - lastVolleyEnd >= TIP_SETTLE_S);
@@ -767,6 +779,14 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             if (w.seconds() >= SPINUP_S + (look ? TIP_SETTLE_S : 0.0)) break;   // bounded: fire anyway
         }
         double target_rpm = robot.shooter.getTargetRPM(), minRpm = target_rpm;
+        // Fic, 18-dec (robot): the gate sinks under the loaded balls and does not come back; a short outtake pulse
+        // frees it. Same pulse as FicAutoShoot's (Panels), before the gate opens.
+        if (FicAutoShoot.UNJAM_PULSE_S > 0.0) {
+            robot.intake.intakeOut();
+            ElapsedTime pulse = new ElapsedTime();
+            while (opModeIsActive() && pulse.seconds() < FicAutoShoot.UNJAM_PULSE_S) loop("pulse");
+            robot.intake.stop();
+        }
         robot.gate.open();
         // Robot, 17-dec: opening the gate and pushing at once jammed the balls against the half-open gate (drops of
         // 857-1071 rpm); the indexer waits FicAutoShoot.GATE_LEAD_S (Panels) with the gate opening, then pushes. The

@@ -101,6 +101,10 @@ public class FicAutoShoot {
      *  ~0.037 s to half [calculo]. Measured 17-dec on the robot: 0.05 s still jammed (drops of 857-1071 rpm, the balls
      *  pressed the half-open gate); 0.17 s fed cleanly in every burst (4/4 at 16:20). */
     public static double GATE_LEAD_S = 0.17;
+    /** Outtake pulse before the gate opens (Fic, 18-dec, robot: the gate sinks under the loaded balls and does not come
+     *  back; a short tap of the operator's outtake frees it). The intake runs out for this long, then the gate opens.
+     *  0 = off. [supuesto: 0.25 s at IntakeIndexer.OUT_POWER; measure in the pit] */
+    public static double UNJAM_PULSE_S = 0.25;
     /** Burst pacing ({@link BurstPacer}): hold the indexer when the wheel falls this far under the target (a ball is in
      *  it) and push again once it is back within PACE_RESUME_RPM, so every ball leaves at the same RPM (17-dec, robot:
      *  without it the wheel fell 2186 -> 1714 rpm over the 4 balls and they missed the CELL). The encoder reads in
@@ -120,6 +124,8 @@ public class FicAutoShoot {
     private double pushStart;
     private boolean feeding = false;
     private boolean prefeeding = false;
+    private double pulseStart = -1;       // UNJAM_PULSE_S of this shot: when it started, -1 = not yet
+    private boolean pulseOver = false;
     private double stepStart, alignedSince = -1, settledSince = -1;
     private int[] target;
     private double lastErr = Double.NaN;
@@ -211,6 +217,10 @@ public class FicAutoShoot {
                 align();
                 break;
             case SPINUP:
+                if (pulseStart >= 0 && !pulseOver && clock.seconds() - pulseStart >= UNJAM_PULSE_S) {
+                    robot.intake.stop();          // the pulse ends even if the wheel left its speed meanwhile
+                    pulseOver = true;
+                }
                 if (PREFEED_POWER > 0.0 && !prefeeding) {
                     robot.hardware.intakeIndexer.setIntakeMotorPower(PREFEED_POWER);
                     prefeeding = true;
@@ -219,6 +229,12 @@ public class FicAutoShoot {
                     if (settledSince < 0) settledSince = clock.seconds();
                 } else settledSince = -1;
                 if (settledSince >= 0 && clock.seconds() - settledSince >= SETTLE_S) {
+                    if (UNJAM_PULSE_S > 0.0 && pulseStart < 0) {      // the pulse first, then the gate
+                        robot.intake.intakeOut();
+                        prefeeding = false;
+                        pulseStart = clock.seconds();
+                    }
+                    if (pulseStart >= 0 && clock.seconds() - pulseStart < UNJAM_PULSE_S) break;
                     robot.gate.open();
                     robot.intake.stop();                  // nothing loads the gate while it opens
                     pushed = false;
@@ -283,6 +299,8 @@ public class FicAutoShoot {
     private void toSpinup() {
         robot.drivetrain.stop();
         settledSince = -1;
+        pulseStart = -1;
+        pulseOver = false;
         to(State.SPINUP);
     }
 
