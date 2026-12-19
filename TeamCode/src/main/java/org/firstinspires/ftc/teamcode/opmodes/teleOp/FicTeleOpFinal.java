@@ -38,11 +38,11 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * <p>Operator (gamepad 2):
  * <ul>
- *   <li>LB deploys the scoop; RB stows it. A selects intake; Y selects outtake.</li>
+ *   <li>Pala fully manual: LB or LT held raises it, RB or RT held lowers it (SCOOP_RATE); no preset positions.
+ *       A selects intake; Y selects outtake.</li>
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
  *   <li>D-pad up/down adjusts the shot RPM by 20 for this match; D-pad right puts it back to SHOOT_RPM.</li>
- *   <li>LT held raises / RT held lowers both pala positions continuously (SCOOP_RATE per second) for this match.</li>
  *   <li>Share + D-pad up/down shifts both gate positions by 0.01 for this match. Check both positions in the pit.</li>
  * </ul>
  */
@@ -50,7 +50,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
     /** Operator LT/RT held: both pala positions move at this rate (position units per second). */
-    public static double SCOOP_RATE = 0.25;
+    public static double SCOOP_RATE = 0.4;
     /** LT: fire anyway this long after the press when the aim has not settled (Tupu, 19-dec). */
     public static double LT_MAX_ALIGN_S = 2.0;
     /** LT with no tags and no AUTO pose: turn to this driver-frame heading (degrees, the "driver heading" telemetry,
@@ -103,7 +103,6 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private double scoopOffset, lastOperatorT = -1;
     private Servo scoopServo;
     private double lastScoopCommand = Double.NaN;
-    private boolean lastScoopDeployed;
     private boolean poseKnown;
     private final boolean[] held = new boolean[13];
     private FicAutoShoot.Cell ltCell = FicAutoShoot.Cell.AUTO;
@@ -201,13 +200,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("rpm", "%.0f / %.0f", robot.shooter.getCurrentRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("gate", gateOpen ? "OPEN" : "closed");
                 telemetry.addData("intake", "%s %.2f", intakeMode, intakePower);
-                telemetry.addData("scoop", robot.scoop.isDeployed() ? "DOWN" : "up");
                 telemetry.addData("precision", gamepad1.right_bumper);
                 telemetry.addData("heading", "%.1f", robot.drivetrain.getHeadingDegrees());
                 telemetry.addData("heading from", headingFrom);
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
-                telemetry.addData("scoop offset (op LT up / RT down)", "%+.3f -> %.3f", scoopOffset, lastScoopCommand);
+                telemetry.addData("pala (op LB/LT up, RB/RT down)", "%.3f", lastScoopCommand);
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("aim target / error", "%.1f / %.1f deg", Math.toDegrees(aimTarget), headingPid.lastErrorDeg());
                 telemetry.addData("ll", "%s tags %s tag err %.1f", robot.limelight.isConnected() ? "on" : "OFF",
@@ -231,8 +229,6 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     }
 
     private void readOperator(double now) {
-        if (pressed(1, gamepad2.left_bumper)) robot.scoop.deploy();
-        if (pressed(2, gamepad2.right_bumper)) robot.scoop.stow();
         if (pressed(3, gamepad2.a)) intakeMode = IntakeMode.IN;
         if (pressed(4, gamepad2.y)) intakeMode = IntakeMode.OUT;
         boolean up = pressed(5, gamepad2.dpad_up);
@@ -244,13 +240,13 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
-        // Operator LT held raises / RT held lowers both pala positions continuously at SCOOP_RATE, for a pala that
-        // slipped on its gear (Tupu, 19-dec). Lower = toward DEPLOYED (the larger position).
+        // Fully manual pala (Tupu, 19-dec): LB or LT held raises it, RB or RT held lowers it, at SCOOP_RATE; it stays
+        // where released. Lower = toward DEPLOYED (the larger position).
         double dt = lastOperatorT < 0 ? 0 : Math.min(0.1, now - lastOperatorT);
         lastOperatorT = now;
-        if (gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
-        if (gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
-        scoopOffset = Range.clip(scoopOffset, -0.5, 0.5);
+        if (gamepad2.left_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
+        if (gamepad2.right_bumper || gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
+        scoopOffset = Range.clip(scoopOffset, -FicBotConstants.Scoop.STOWED_POSITION, 1 - FicBotConstants.Scoop.STOWED_POSITION);
         if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
         boolean toggleGate = pressed(8, gamepad2.b);
@@ -498,15 +494,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         return 0;
     }
 
-    /** The pala's servo at its state's position plus the operator's offset (written only when it changes). */
+    /** Fully manual pala (Tupu, 19-dec): no preset positions; the servo goes where the operator left it. */
     private void writeScoop() {
-        boolean down = robot.scoop.isDeployed();
-        double base = down ? FicBotConstants.Scoop.DEPLOYED_POSITION : FicBotConstants.Scoop.STOWED_POSITION;
-        double position = Range.clip(base + scoopOffset, 0, 1);
-        if (position != lastScoopCommand || down != lastScoopDeployed) {
+        double position = Range.clip(FicBotConstants.Scoop.STOWED_POSITION + scoopOffset, 0, 1);
+        if (position != lastScoopCommand) {
             scoopServo.setPosition(position);
             lastScoopCommand = position;
-            lastScoopDeployed = down;
         }
     }
 
