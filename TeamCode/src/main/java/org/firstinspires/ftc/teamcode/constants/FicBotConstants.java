@@ -221,7 +221,7 @@ public final class FicBotConstants {
     /** Pala (scoop), toggled with LB. */
     @Configurable   // Panels: USE_IN_AUTO, and the stowed/deployed positions tuned live like the gate's (18-dec, Tupu)
     public static final class Scoop {
-        public static final String SERVO_NAME = "scoop";           // CH servo 1
+        public static final String SERVO_NAME = "scoop";           // CH servo 0 (robot config, 18/19-dec logs)
         /** The 3-TIP AUTOs lower the pala at each FLOWER pull (FicThreeTipAuto.pull()): down at the pre point
          *  (FlowerPickup.DEPLOY_S), squared, a soft closed-loop drive in to the contact (CONTACT_POWER, AUTO_*), then
          *  the FlowerScoopManeuver legs from the contact on (push, unjam, back out, stow, collect, tail): the same
@@ -237,14 +237,15 @@ public final class FicBotConstants {
         // Measured on the robot, 18-dec (Panels, Tupu): 0.33 stowed / 0.73 down (stowed was 0.31 earlier the same
         // day), after 0.0 / 0.456 [calculo]. The 0.40 of travel is ~108 deg [inferido, 270 deg span] against the
         // CAD's 123.2 deg.
-        public static double STOWED_POSITION = 0.33;
-        public static double DEPLOYED_POSITION = 0.73;
+        // Re-measured 19-dec (Panels, Tupu) after the pala servo was worked on: 0.175 stowed / 0.565 down.
+        public static double STOWED_POSITION = 0.175;
+        public static double DEPLOYED_POSITION = 0.565;
 
         // Pala B (high pivot, two servos, one per side on the frame's inner plates, splines on the pivot): stowed
         // at 120 deg, down at -53.7 deg (CAD), a 173.7 deg stroke driven directly: 173.7 / 270 = 0.643. Only built in
         // dual mode (chosen at init of the pala test); the right servo faces the left one, so it runs REVERSE.
         public static final String RIGHT_SERVO_NAME = "scoopRight"; // CH servo 2, pala B only
-        public static double DUAL_STOWED_POSITION = 0.0;      // [calculo]
+        public static double DUAL_STOWED_POSITION = 0.5;      // Panels, 19-dec (Tupu)
         public static double DUAL_DEPLOYED_POSITION = 0.643;  // [calculo]
 
         private Scoop() {}
