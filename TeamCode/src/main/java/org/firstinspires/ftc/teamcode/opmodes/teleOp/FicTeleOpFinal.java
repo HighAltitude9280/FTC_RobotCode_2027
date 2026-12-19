@@ -27,7 +27,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *   <li>RT held: hold the press position (never the heading: only LT turns the robot), pulse the indexer in reverse,
  *       then spin up and open the gate on speed.
  *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
- *   <li>LT held: hold the press position and aim with the Limelight at our alliance's CELL in the robot's half of the
+ *   <li>LT held: the left stick still drives (no position hold); the robot aims with the Limelight at our alliance's CELL in the robot's half of the
  *       field (audience half: the CELL by our drivers' wall's side, SHOOT_FIRST's; far half: SHOOT_SECOND's), from the
  *       AUTO's pose carried by odometry. Without an AUTO pose it aims at the raised CELL. Then one paced burst.
  *       After one second without usable tags, aim with the press heading from odometry. One vibration on completion.</li>
@@ -41,21 +41,21 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
  *   <li>D-pad up/down adjusts the shot RPM by 20 for this match; D-pad right puts it back to SHOOT_RPM.</li>
- *   <li>LT raises / RT lowers both pala positions by SCOOP_STEP (0.05) for this match.</li>
+ *   <li>LT held raises / RT held lowers both pala positions continuously (SCOOP_RATE per second) for this match.</li>
  *   <li>Share + D-pad up/down shifts both gate positions by 0.01 for this match. Check both positions in the pit.</li>
  * </ul>
  */
 @Configurable
 public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
-    /** Operator LT/RT step of both pala positions. */
-    public static double SCOOP_STEP = 0.05;
+    /** Operator LT/RT held: both pala positions move at this rate (position units per second). */
+    public static double SCOOP_RATE = 0.25;
+    /** LT: fire anyway this long after the press when the aim has not settled (Tupu, 19-dec). */
+    public static double LT_MAX_ALIGN_S = 2.0;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
      *  SHOOT_FIRST and SHOOT_SECOND face these within 7 deg; the camera refines]. */
     public static double CELL_X = 57.8, CELL_A_Y = 91.7, CELL_B_Y = 49.5;
-    /** Without tags, LT spins up once the odometry heading is this close to the CELL. */
-    public static double ODO_AIM_TOL_DEG = 3.0;
     public static double IDLE_RPM = 1000.0;
     public static double SHOOT_INTAKE_POWER = 0.8;
     public static double INTAKE_POWER = FicBotConstants.IntakeIndexer.IN_POWER;
@@ -89,7 +89,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private boolean sawAim, gateOpen, idleEnabled = true, armed = true, rumbleSent;
     private boolean frameBlue;
     private String aimSource = "-";
-    private int rpmOffset, gateSteps, scoopSteps;
+    private int rpmOffset, gateSteps;
+    private double scoopOffset, lastOperatorT = -1;
     private Servo scoopServo;
     private double lastScoopCommand = Double.NaN;
     private boolean lastScoopDeployed;
@@ -169,8 +170,15 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 } else {
                     // Only LT looks for the target and holds the aimed heading; RT never turns the robot (Tupu, 19-dec:
                     // the press-heading hold spun it on the field).
-                    double turn = shot == Shot.RT ? 0.0 : phase == Phase.ALIGN ? aim(now) : Double.NaN;
-                    holdPose(turn);
+                    // Only RT holds the position (Tupu, 19-dec): with LT the driver keeps moving with the left stick
+                    // while the aim owns the heading, whatever the flywheel is doing.
+                    if (shot == Shot.RT) holdPose(0.0);
+                    else {
+                        double turn = phase == Phase.ALIGN ? aim(now) : Double.NaN;
+                        double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
+                        robot.drivetrain.driveFieldCentric(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale,
+                                Double.isNaN(turn) ? limitHold(headingHoldTurn()) : turn);
+                    }
                     intakePower = updateShot(now);
                 }
 
@@ -187,7 +195,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("heading from", headingFrom);
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
-                telemetry.addData("scoop offset (op LT up / RT down)", "%+.2f -> %.3f", scoopSteps * SCOOP_STEP, lastScoopCommand);
+                telemetry.addData("scoop offset (op LT up / RT down)", "%+.3f -> %.3f", scoopOffset, lastScoopCommand);
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("LT cell", cellText);
                 telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
@@ -219,10 +227,13 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
-        // Operator LT raises / RT lowers both pala positions by SCOOP_STEP, for a pala that slipped on its gear (Tupu,
-        // 19-dec). Lower = toward DEPLOYED (the larger position).
-        if (pressed(11, gamepad2.left_trigger > 0.5)) scoopSteps--;
-        if (pressed(12, gamepad2.right_trigger > 0.5)) scoopSteps++;
+        // Operator LT held raises / RT held lowers both pala positions continuously at SCOOP_RATE, for a pala that
+        // slipped on its gear (Tupu, 19-dec). Lower = toward DEPLOYED (the larger position).
+        double dt = lastOperatorT < 0 ? 0 : Math.min(0.1, now - lastOperatorT);
+        lastOperatorT = now;
+        if (gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
+        if (gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
+        scoopOffset = Range.clip(scoopOffset, -0.5, 0.5);
         if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
         boolean toggleGate = pressed(8, gamepad2.b);
@@ -263,6 +274,14 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
 
     /** A finite result is a camera turn command. NaN leaves rotation to the pose controller. */
     private double aim(double now) {
+        // Never stuck aiming (Tupu, 19-dec): past LT_MAX_ALIGN_S it fires at the heading it has.
+        if (now - shotStart >= LT_MAX_ALIGN_S) {
+            aimSource = aimSource + " (timeout: fired)";
+            holdHeading = odometry.pose().heading();
+            record("align_timeout", now);
+            enter(Phase.PULSE, now);
+            return Double.NaN;
+        }
         double error = vision.errorDeg();
         if (Double.isFinite(error)) {
             sawAim = true;
@@ -287,7 +306,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             double off = bearing - odometry.pose().heading();
             off = Math.toDegrees(Math.atan2(Math.sin(off), Math.cos(off)));
             aimSource = sawAim ? "VISION (waiting for tags)" : String.format("ODOMETRY -> CELL (%.0f deg)", off);
-            if (!sawAim && now - shotStart >= 1.0 && Math.abs(off) <= ODO_AIM_TOL_DEG) {
+            if (!sawAim && now - shotStart >= 1.0) {   // no tags in 1 s: fire (still turning onto the bearing)
                 record("odometry_aim", now);
                 enter(Phase.PULSE, now);
             }
@@ -302,6 +321,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             aimSource = sawAim ? "VISION (waiting for tags)" : "SEARCHING";
         }
         return Double.NaN;
+    }
+
+    /** Turn power that holds holdHeading (same gains as holdPose). */
+    private double headingHoldTurn() {
+        double e = holdHeading - odometry.pose().heading();
+        return -HOLD_HEADING_KP * Math.atan2(Math.sin(e), Math.cos(e)) + HOLD_HEADING_KD * odometry.velocity().omega;
     }
 
     private void holdPose(double visionTurn) {
@@ -439,7 +464,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private void writeScoop() {
         boolean down = robot.scoop.isDeployed();
         double base = down ? FicBotConstants.Scoop.DEPLOYED_POSITION : FicBotConstants.Scoop.STOWED_POSITION;
-        double position = Range.clip(base + scoopSteps * SCOOP_STEP, 0, 1);
+        double position = Range.clip(base + scoopOffset, 0, 1);
         if (position != lastScoopCommand || down != lastScoopDeployed) {
             scoopServo.setPosition(position);
             lastScoopCommand = position;

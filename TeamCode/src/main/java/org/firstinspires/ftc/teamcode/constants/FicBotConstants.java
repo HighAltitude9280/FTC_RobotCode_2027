@@ -316,6 +316,9 @@ public final class FicBotConstants {
         public static boolean COLLECT = false; // the twin got as many with it off (37/38) and 1.5 s faster
         public static double COLLECT_EXTRA_S = 0.3;
         /** Keep the intake running after the pala goes up, for the last POLLEN in the mouth [supuesto]. */
+        /** Hold still after the pushes, pala down, intake in, so the POLLEN the pala pulled get swallowed (Tupu, 19-dec,
+         *  robot: the pala pulls them but the intake had no time) [supuesto: 1.0 s, tune in Panels]. 0 = off. */
+        public static double INTAKE_HOLD_S = 1.0;
         public static double TAIL_S = 0.0;     // the AUTO's next leg keeps nothing in the mouth: 0 (twin)
 
         // ---- AUTO (FicThreeTipAuto.pull()): from the pre point 8 in before the FLOWER, all at CONTACT_POWER, then ----

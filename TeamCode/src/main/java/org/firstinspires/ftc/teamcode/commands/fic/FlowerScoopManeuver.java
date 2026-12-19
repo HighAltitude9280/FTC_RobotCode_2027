@@ -92,6 +92,7 @@ public final class FlowerScoopManeuver {
             l.add(new Leg("unjam in", FlowerPickup.UNJAM_BACK_M / mps(contact) + FlowerPickup.APPROACH_EXTRA_S / 2, contact, true));
             l.add(new Leg("push", FlowerPickup.PUSH_S / 2, FlowerPickup.PUSH_POWER, true));
         }
+        if (FlowerPickup.INTAKE_HOLD_S > 0.0) l.add(new Leg("intake hold", FlowerPickup.INTAKE_HOLD_S, 0.0, true));
         double backPower = FlowerPickup.BACK_POWER;
         l.add(new Leg("back out", back / mps(backPower), -backPower, true));
         if (FlowerPickup.COLLECT) {
