@@ -31,6 +31,7 @@ public class TwinMotorShooterIO implements ShooterIO {
     private long lastNanos = 0L;
     private double lastPower = 0.0;
     private double lastVolts = 0.0;
+    private boolean ramping = false;
 
     public TwinMotorShooterIO(HardwareMap hardwareMap, String leaderName, String followerName) {
         leader = hardwareMap.get(DcMotorEx.class, leaderName);
@@ -81,7 +82,11 @@ public class TwinMotorShooterIO implements ShooterIO {
         lastVolts = volts;
         if (volts > 1.0) power *= FicBotConstants.Shooter.NOMINAL_VOLTAGE / volts;
         if (FicBotConstants.Shooter.BOOST_BELOW_RPM > 0.0 && error > FicBotConstants.Shooter.BOOST_BELOW_RPM) power = 1.0;
-        apply(Math.max(0.0, Math.min(1.0, power)));   // never drives the flywheel backwards
+        power = Math.max(0.0, Math.min(1.0, power));   // never drives the flywheel backwards
+        if (error <= FicBotConstants.Shooter.RAMP_DONE_ERROR_RPM) ramping = false;
+        if (ramping && FicBotConstants.Shooter.RAMP_POWER_PER_S > 0.0)
+            power = Math.min(power, lastPower + FicBotConstants.Shooter.RAMP_POWER_PER_S * Math.min(dt, 0.1));
+        apply(power);
     }
 
     private void apply(double power) {
@@ -94,6 +99,8 @@ public class TwinMotorShooterIO implements ShooterIO {
 
     @Override
     public void setTargetRPM(double targetRPM) {
+        // A cold start (a big rise of the target): ramp the power (FicBotConstants.Shooter.RAMP_*).
+        if (targetRPM - this.targetRPM >= FicBotConstants.Shooter.RAMP_MIN_STEP_RPM) ramping = true;
         this.targetRPM = targetRPM;
     }
 

@@ -121,6 +121,12 @@ public final class FicBotConstants {
         /** Full power while the wheel is more than this under the target (bang-bang recovery after a ball; 17-dec,
          *  robot: with kP 0.0006 the wheel only asked 0.84-0.90 power 250 rpm under the target). 0 = off. */
         public static double BOOST_BELOW_RPM = 80.0;   // two encoder steps (~43 rpm each at this loop) under 2160: noise never trips it [inferido]
+        /** Spin-up ramp (Tupu, 19-dec: the main fuse blew; robot logs: both flywheel motors ~9 A each at spin-up while
+         *  the chassis drives, ~32 A on both hubs). When the target rises by RAMP_MIN_STEP_RPM or more from below it, the
+         *  power may rise at most RAMP_POWER_PER_S until the flywheel first reaches RAMP_DONE_ERROR_RPM of the target;
+         *  after that (the dips while firing) the PIDF and the boost act at once, as before. 0 = off. */
+        public static double RAMP_POWER_PER_S = 1.5;
+        public static double RAMP_MIN_STEP_RPM = 300.0, RAMP_DONE_ERROR_RPM = 150.0;
         public static final double RPM_TOLERANCE = 50.0;          // [inferido] under half the twin's scoring window at 1.0-1.3 m (+-72 to +-108 RPM)
 
         /*
