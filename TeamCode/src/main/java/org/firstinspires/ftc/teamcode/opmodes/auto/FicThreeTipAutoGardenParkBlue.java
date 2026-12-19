@@ -10,6 +10,9 @@ public class FicThreeTipAutoGardenParkBlue extends FicThreeTipAutoParedBlue {
     protected String routeName() { return "Garden Park"; }
 
     @Override
+    protected boolean lowBottomPark() { return true; }
+
+    @Override
     protected void route() {
         gardenParkRoute();
     }

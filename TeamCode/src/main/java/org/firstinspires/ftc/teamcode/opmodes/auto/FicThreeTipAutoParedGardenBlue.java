@@ -7,6 +7,9 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 @Autonomous(name = "Fic Pared Garden Blue", group = "Fic")
 public class FicThreeTipAutoParedGardenBlue extends FicThreeTipAutoParedBlue {
     @Override
+    protected boolean lowBottomPark() { return true; }
+
+    @Override
     protected void route() {
         gardenRoute();
     }

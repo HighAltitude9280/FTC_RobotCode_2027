@@ -75,6 +75,21 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      *  not change the choice]. */
     static final double FAR_WALL_MARGIN_S = 1.5;
 
+    /** The Garden AUTOs' BOTTOM PARK as low as it can go (Tupu, 19-dec): PARK only needs the robot at least partially
+     *  in the LOADING ZONE (manual TU13 10.5.4, the twin scores overlap). Zone from y 94.5 in; the robot (8.37 in from
+     *  centre to side at heading 180) keeps ~6 in in the zone, for the ~5 in of odometry drift by the end (twin). */
+    static final double PARK_Y_BOTTOM_LOW = 92.5;
+
+    /** True in the Garden AUTOs (Pared Garden, Garden Park): their BOTTOM PARK is PARK_Y_BOTTOM_LOW. */
+    protected boolean lowBottomPark() { return false; }
+
+    @Override
+    protected double[] parkPose() {
+        double[] g = super.parkPose();
+        if (lowBottomPark() && partner == Partner.TOP) g[1] = PARK_Y_BOTTOM_LOW;
+        return g;
+    }
+
     /** True until the pre-load volley: the first CELL is aimed from START. */
     protected boolean fromWall = true;
     /** True while the third volley goes from FAR_WALL. */
