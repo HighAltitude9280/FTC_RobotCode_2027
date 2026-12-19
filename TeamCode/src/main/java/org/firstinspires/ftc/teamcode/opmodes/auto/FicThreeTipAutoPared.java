@@ -172,6 +172,11 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     /** Pared Garden (Tupu, 19-dec, no pala): the pre-loads from START, the GARDEN's 4 POLLEN along the audience wall,
      *  then a volley from the wall at the CELL that is up (START's if the first is still up, else FAR_WALL), then
      *  PARK. No time for the GARDEN and its volley: straight to PARK. */
+    /** Extra rams into the GARDEN after the first pass (Tupu, 19-dec), and how far it backs off before each (y, in;
+     *  GARDEN_PRE is at 14). */
+    static final int GARDEN_BUMPS = 2;
+    static final double GARDEN_BACKOFF_Y_IN = 17.0;
+
     protected void gardenRoute() {
         segment("shoot 1");
         shootAt(true, 2.0);
@@ -179,6 +184,15 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         if (!inTime(GARDEN_PRE, CREEP_S + DWELL_S, stop)) { event = "no time for the GARDEN: PARK"; return; }
         segment("garden");
         garden();
+        // Tupu, 19-dec: once in facing the GARDEN, then ram it again GARDEN_BUMPS times (back off, creep in with the
+        // intake on) for the POLLEN the first pass left. Each bump only while the volley and the PARK still fit.
+        double[] back = {GARDEN_PRE[0], GARDEN_BACKOFF_Y_IN, GARDEN_PRE[2]};
+        for (int k = 0; k < GARDEN_BUMPS && inTime(back, CREEP_S + DWELL_S, stop); k++) {
+            segment("garden bump " + (k + 1));
+            if (!chassisOnly) robot.intake.intakeIn();
+            drive(pose(back), 1.0);
+            creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);
+        }
         segment("shoot 2");
         wallVolley(2.5);
     }
