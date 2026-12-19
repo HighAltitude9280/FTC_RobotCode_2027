@@ -1,0 +1,123 @@
+package org.firstinspires.ftc.teamcode.opmodes.auto;
+
+import com.pedropathing.math.Pose;
+
+/**
+ * Competition QUALIS AUTO (Joaquin, 18-dec, after the event's first day): the first volley from where the TeleOp shoots,
+ * then both FLOWERs into the second CELL.
+ *
+ * <ol>
+ *   <li>START = the first volley's pose ({@link #WALL_START}): square against the audience wall, intake (front)
+ *       touching it, centred on the HIVE; the shooter faces the first CELL ~41 in away. The pre-loads go from there at
+ *       RPM_FIRST (2160, the TeleOp's wall shot): TIP 1.</li>
+ *   <li>Side FLOWER, then the volley at the second CELL from SHOOT_SECOND (4 of 8).</li>
+ *   <li>Far FLOWER, then the second volley at the second CELL (TIP 2): from the far wall ({@link #FAR_WALL}, the mirror
+ *       of the first volley) when that still leaves time to PARK, else from SHOOT_SECOND.</li>
+ *   <li>PARK in the middle of the LOADING ZONE's depth; which end is chosen in init, since in QUALIS the partner may park
+ *       in the same zone.</li>
+ * </ol>
+ *
+ * Init (gamepad1): dpad down = we PARK at the BOTTOM end (toward the audience), dpad up = TOP end, dpad left = centre
+ * (no partner in the zone); back = field correction.
+ */
+public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
+    /** The first volley's pose and START (RED Pedro inches): x on the HIVE's centre line (57.8 in, twin geometry), y half
+     *  the robot's length (16.92 in / 2) from the audience wall. Legal start (G304): our half, touching our wall, not in a
+     *  FLOWER nor the LOADING ZONE. */
+    static final double[] WALL_START = {57.8, 8.46, 270.0};
+    /** The third volley's pose, toward the far wall facing the second CELL, centred on the HIVE. Not against the wall:
+     *  at y 132.2 a corner (heading 86.9) reached the wall, Pedro pushed into it and the robot slid sideways, and the
+     *  only x that clears both the far FLOWER (x <= 49.6) and the centre line (70.6) leaves ~2 in a side; blue crossed
+     *  the centre line in 4 of 10 runs (twin, 19-dec, G402). At y 127.0 the robot's top (135.5) passes under the FLOWER's
+     *  base (y >= 136.2), so x stays on the HIVE's 57.8 with 4.4 in to the centre line. 35 in to the mouth. */
+    static final double[] FAR_WALL = {57.8, 127.0, 90.0};
+
+    /** True until the pre-load volley: the first CELL is aimed from START. */
+    protected boolean fromWall = true;
+    /** True while the third volley goes from FAR_WALL. */
+    protected boolean farWallShot = false;
+
+    @Override
+    protected String routeName() { return "Pared"; }
+
+    @Override
+    protected double[] startPose() {
+        return FicStartCorrection.correct(WALL_START);
+    }
+
+    @Override
+    protected double[] aimFor(boolean first) {
+        if (first && fromWall) return startPose();
+        if (!first && farWallShot) return FAR_WALL;
+        return super.aimFor(first);
+    }
+
+    @Override
+    protected void readSelection() {
+        // Our own PARK end, said as where WE go: the base class takes where the partner starts (the other end).
+        if (gamepad1.dpad_down) partner = Partner.TOP;        // partner at the top end -> we park at the bottom
+        if (gamepad1.dpad_up) partner = Partner.BOTTOM;
+        if (gamepad1.dpad_left) partner = Partner.NONE;
+        if (gamepad1.back && !lastBack) FicStartCorrection.next();
+        lastBack = gamepad1.back;
+        mode = Mode.QUALIS;
+    }
+
+    @Override
+    protected void initTelemetry() {
+        telemetry.addLine("Pared QUALIS: dpad down/up/left = WE park BOTTOM/TOP/CENTRE; back = field");
+        telemetry.addData("park", parkName() + String.format(" (y %.1f in)", parkPose()[1]));
+        startTelemetry();
+    }
+
+    @Override
+    protected void startTelemetry() {
+        telemetry.addData("field", FicStartCorrection.summary());
+        Pose s = pose(WALL_START);
+        telemetry.addData("START " + (isBlue() ? "BLUE" : "RED"),
+                FicStartCorrection.describe(s.x(), s.y(), Math.toDegrees(s.heading())));
+        telemetry.addLine(FicStartCorrection.placement(isBlue(), WALL_START, 2 * FIELD_CENTER_IN));
+        telemetry.addLine(FicStartCorrection.FRAME);
+    }
+
+    private String parkName() {
+        return partner == Partner.TOP ? "BOTTOM" : partner == Partner.BOTTOM ? "TOP" : "CENTRE";
+    }
+
+    @Override
+    protected void extraTelemetry() {
+        telemetry.addData("park", parkName());
+        telemetry.addData("shot3", farWallShot ? "far wall" : "side");
+    }
+
+    @Override
+    protected void route() {
+        segment("shoot 1");
+        shootAt(true, 2.0);
+        fromWall = false;
+
+        if (!inTime(beforeFlower(FLOWER_SIDE), pullSeconds(), FLOWER_SIDE, false)) return;
+        segment("side flower");
+        pull(FLOWER_SIDE);
+        segment("shoot 2");
+        shoot(2.5);   // with the look's fallback: the first CELL still up (TIP 1 short) gets what it lacks
+
+        if (!inTime(beforeFlower(FLOWER_FAR), pullSeconds(), FLOWER_FAR, false)) return;
+        segment("far flower");
+        pull(FLOWER_FAR);
+        // Back straight out of the base before turning toward the second CELL.
+        drive(pose(beforeFlower(FLOWER_FAR)), 1.5);
+        segment("shoot 3");
+        farWallShot = !firstUp && fitsFarWall();
+        if (farWallShot) event = "shot 3 from the far wall";
+        shoot(3.0);
+        farWallShot = false;
+    }
+
+    /** The far-wall volley still opens before LAST_RELEASE_S and leaves time to PARK after it (QUALIS). */
+    private boolean fitsFarWall() {
+        double[] here = red(follower.pose());
+        double work = travelS(here, FAR_WALL) + LOOK_S + VOLLEY_S;
+        return t() + work <= LAST_RELEASE_S && fits(work, FAR_WALL);
+    }
+}
