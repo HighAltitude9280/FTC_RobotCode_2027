@@ -2,97 +2,224 @@ package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import com.pedropathing.math.Pose;
 
+import java.util.Locale;
+
 /**
- * Complementary AUTO (Tupu, 19-dec, no pala): for a partner that runs the wall AUTO. START against the far wall, intake
- * touching it, shooter toward the second CELL; waits WAIT_S (default 6 s, so the partner's AUTO goes first), then the
- * PRELOAD at the second CELL only (never the first: it does not cross the field), then PARK at the TOP end of the
- * LOADING ZONE.
+ * Complementary AUTO (Tupu, 19-dec, no pala), every number editable so it stays out of any partner's way: waits, shoots
+ * the PRELOAD from a chosen pose at a chosen CELL, optionally waits again and goes by a via point, then parks where it
+ * is told (or not at all).
  *
- * <p>Init (gamepad1): dpad left/right = WAIT_S -/+ 1 s (0..20); back = field correction.
+ * <p>Everything is a public static in FicFondoConfig: Panels edits it live, and the INIT menu on gamepad1 edits the most
+ * used ones without a laptop:
+ * <ul>
+ *   <li>dpad up/down: choose the line (the cursor "&gt;" in the telemetry);</li>
+ *   <li>dpad left/right: change it (times 0.5 s, poses 0.5 in, headings 5 deg, rpm 20; on/off and presets toggle);</li>
+ *   <li>back: field correction (FicStartCorrection), as in the other AUTOs.</li>
+ * </ul>
+ * Poses are RED Pedro inches (the blue AUTO mirrors them). Defaults: the 19-dec plan beside Fic Pared, tested in the
+ * twin (Fondo + replayed Fic Pared: 2 TIPs, LEAVE and PARK of both, 6/6): START against the far wall, wait 6 s, the
+ * PRELOAD at the second CELL from 1.5 in off the wall, PARK at the TOP end of the LOADING ZONE.
+ *
+ * <p>Changing a pose moves the robot where no twin run has checked it: check START, the volley pose and the PARK against
+ * the partner's path before a match (where it starts, its volleys, its PARK end and when it gets there).
  */
 public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
-    /** START (RED Pedro inches): square on the far wall (141.17 in), intake touching it (front 8.72 in, CAD), x 60.0 as
-     *  FAR_WALL: 1.1 in clear of the far FLOWER's base (x <= 50.5) and 2.2 in of the centre line (70.6). Legal start
-     *  (G304): our half, touching the wall, not in a FLOWER nor the LOADING ZONE. */
-    static final double[] FONDO_START = {60.0, 132.45, 90.0};
-    /** The volley's pose: 1.5 in off the wall so the turn to the mouth (57.8, 91.7) does not put a corner into it;
-     *  ~39.4 in to the mouth, as the wall shot's ~41 in, so FAR_WALL_RPM (2160). */
-    static final double[] FONDO_AIM = {60.0, 131.0, 86.8};
-    /** Seconds from START before it moves (Tupu, 19-dec: default 6). Init dpad left/right. */
-    public static double WAIT_S = 6.0;
 
-    private boolean lastLeft, lastRight;
+    /** PARK presets (RED Pedro in). TOP: the TOP end of the LOADING ZONE (y 94.5..117.2), clear of a Fic Pared parked at
+     *  the BOTTOM (y 100, up to 108.4) and of its lane (x 28, from 19.6), 2.0 in off the side wall (LEAVE). BOTTOM: the
+     *  mirror, for a partner parked at the TOP end (y 111, down to 102.6): y 93 reaches 101.4, 6.9 in into the zone
+     *  [supuesto: not run in the twin]. */
+    static final double[][] PARK_PRESETS = {{10.5, 118.5, 180.0}, {10.5, 93.0, 180.0}};
+    static final String[] PRESET_NAMES = {"TOP", "BOTTOM", "custom"};
+    /** CELL mouths (RED Pedro in, robot-twin). */
+    static final double[] MOUTH_FIRST = {57.8, 49.5}, MOUTH_SECOND = {57.8, 91.7};
+    /** Field limits for a robot centre (in): half the frame (8.6) off each wall. */
+    static final double MIN_IN = 8.6, MAX_IN = 141.17 - 8.6;
 
-    { partner = Partner.BOTTOM; }   // the partner's PARK end is the BOTTOM: we park at the TOP
+    private static final String[] LINES = {"wait s", "shoot", "cell", "rpm", "shoot by s", "aim x", "aim y",
+            "park", "park preset", "park x", "park y", "park not before s", "via", "via x", "via y", "start x"};
+    private int line = 0;
+    private boolean lastUp, lastDown, lastLeft, lastRight;
+    private double[] aim;
 
-    /** PARK (RED Pedro in), beside a Fic Pared partner (twin, 19-dec). y: the TOP end of the LOADING ZONE (y 94.5..117.2),
-     *  1.7 in clear of Fic Pared parked at its BOTTOM (y 100, 16.7 in wide: up to 108.4) and 7.1 in into the zone (the
-     *  shared PARK_Y_PARTNER_BOTTOM, 111, overlapped it by 6 in). x: Fic Pared goes up its lane (x 28, from x 19.6) to
-     *  FAR_WALL at ~12 s, after this robot has parked: at PARK_X (14, to x 22.5) it pushed it 9 in out of the zone.
-     *  At 10.5 it is 1.6 in clear of the lane and 2.0 in off the side wall (LEAVE). */
-    static final double FONDO_PARK_X = 10.5, FONDO_PARK_Y = 118.5;
-
-    @Override
-    protected double[] parkPose() {
-        return new double[]{FONDO_PARK_X, FONDO_PARK_Y, 180.0};
-    }
+    { partner = Partner.BOTTOM; }
 
     @Override
     protected String routeName() { return "Fondo"; }
 
-    @Override
-    protected double[] startPose() {
-        return FicStartCorrection.correct(FONDO_START);
+    static double clampIn(double v) { return Math.max(MIN_IN, Math.min(MAX_IN, v)); }
+
+    static double[] startRed() {
+        return new double[]{clampIn(FicFondoConfig.START_X), clampIn(FicFondoConfig.START_Y), FicFondoConfig.START_H};
+    }
+
+    static double[] aimPose() {
+        double x = clampIn(FicFondoConfig.AIM_X), y = clampIn(FicFondoConfig.AIM_Y), h = FicFondoConfig.AIM_H;
+        if (FicFondoConfig.AIM_AUTO_H) {
+            double[] m = FicFondoConfig.CELL_SECOND ? MOUTH_SECOND : MOUTH_FIRST;
+            h = Math.toDegrees(Math.atan2(m[1] - y, m[0] - x)) + 180.0;   // the shooter is on the rear
+            h = ((h % 360.0) + 360.0) % 360.0;
+        }
+        return new double[]{x, y, h};
     }
 
     @Override
-    protected double volleyRpm(double[] aim, boolean first) {
-        return aim == FONDO_AIM ? FAR_WALL_RPM : super.volleyRpm(aim, first);
+    protected double[] parkPose() {
+        int k = FicFondoConfig.PARK_PRESET;
+        if (k >= 0 && k < PARK_PRESETS.length) return PARK_PRESETS[k].clone();
+        return new double[]{clampIn(FicFondoConfig.PARK_X), clampIn(FicFondoConfig.PARK_Y), FicFondoConfig.PARK_H};
+    }
+
+    /** Editing PARK x/y in the menu starts from where the preset was, and makes it custom. */
+    static void toCustom() {
+        int k = FicFondoConfig.PARK_PRESET;
+        if (k >= 0 && k < PARK_PRESETS.length) {
+            FicFondoConfig.PARK_X = PARK_PRESETS[k][0]; FicFondoConfig.PARK_Y = PARK_PRESETS[k][1]; FicFondoConfig.PARK_H = PARK_PRESETS[k][2];
+        }
+        FicFondoConfig.PARK_PRESET = 2;
+    }
+
+    @Override
+    protected double[] startPose() {
+        return FicStartCorrection.correct(startRed());
+    }
+
+    @Override
+    protected double volleyRpm(double[] a, boolean first) {
+        return a == aim ? FicFondoConfig.RPM : super.volleyRpm(a, first);
     }
 
     @Override
     protected void readSelection() {
-        if (gamepad1.dpad_left && !lastLeft) WAIT_S = Math.max(0.0, WAIT_S - 1.0);
-        if (gamepad1.dpad_right && !lastRight) WAIT_S = Math.min(20.0, WAIT_S + 1.0);
-        lastLeft = gamepad1.dpad_left;
-        lastRight = gamepad1.dpad_right;
+        boolean up = gamepad1.dpad_up, down = gamepad1.dpad_down, left = gamepad1.dpad_left, right = gamepad1.dpad_right;
+        if (up && !lastUp) line = (line + LINES.length - 1) % LINES.length;
+        if (down && !lastDown) line = (line + 1) % LINES.length;
+        int d = (right && !lastRight) ? 1 : (left && !lastLeft) ? -1 : 0;
+        if (d != 0) change(line, d);
+        lastUp = up; lastDown = down; lastLeft = left; lastRight = right;
         if (gamepad1.back && !lastBack) FicStartCorrection.next();
         lastBack = gamepad1.back;
         partner = Partner.BOTTOM;
         mode = Mode.QUALIS;
     }
 
+    private static void change(int line, int d) {
+        switch (line) {
+            case 0: FicFondoConfig.WAIT_S = Math.max(0.0, Math.min(25.0, FicFondoConfig.WAIT_S + 0.5 * d)); break;
+            case 1: FicFondoConfig.SHOOT = !FicFondoConfig.SHOOT; break;
+            case 2: FicFondoConfig.CELL_SECOND = !FicFondoConfig.CELL_SECOND; break;
+            case 3: FicFondoConfig.RPM = Math.max(0.0, FicFondoConfig.RPM + 20.0 * d); break;
+            case 4: FicFondoConfig.SHOOT_BY_S = Math.max(0.0, Math.min(30.0, FicFondoConfig.SHOOT_BY_S + 0.5 * d)); break;
+            case 5: FicFondoConfig.AIM_X = clampIn(FicFondoConfig.AIM_X + 0.5 * d); break;
+            case 6: FicFondoConfig.AIM_Y = clampIn(FicFondoConfig.AIM_Y + 0.5 * d); break;
+            case 7: FicFondoConfig.PARK = !FicFondoConfig.PARK; break;
+            case 8: FicFondoConfig.PARK_PRESET = (FicFondoConfig.PARK_PRESET + 3 + d) % 3; break;
+            case 9: toCustom(); FicFondoConfig.PARK_X = clampIn(FicFondoConfig.PARK_X + 0.5 * d); break;
+            case 10: toCustom(); FicFondoConfig.PARK_Y = clampIn(FicFondoConfig.PARK_Y + 0.5 * d); break;
+            case 11: FicFondoConfig.PARK_NOT_BEFORE_S = Math.max(0.0, Math.min(29.0, FicFondoConfig.PARK_NOT_BEFORE_S + 0.5 * d)); break;
+            case 12: FicFondoConfig.VIA = !FicFondoConfig.VIA; break;
+            case 13: FicFondoConfig.VIA_X = clampIn(FicFondoConfig.VIA_X + 0.5 * d); break;
+            case 14: FicFondoConfig.VIA_Y = clampIn(FicFondoConfig.VIA_Y + 0.5 * d); break;
+            case 15: FicFondoConfig.START_X = clampIn(FicFondoConfig.START_X + 0.5 * d); break;
+            default: break;
+        }
+    }
+
+    private static String value(int line) {
+        switch (line) {
+            case 0: return String.format(Locale.US, "%.1f", FicFondoConfig.WAIT_S);
+            case 1: return FicFondoConfig.SHOOT ? "on" : "off";
+            case 2: return FicFondoConfig.CELL_SECOND ? "2 (second)" : "1 (first)";
+            case 3: return String.format(Locale.US, "%.0f", FicFondoConfig.RPM);
+            case 4: return String.format(Locale.US, "%.1f", FicFondoConfig.SHOOT_BY_S);
+            case 5: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_X);
+            case 6: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_Y);
+            case 7: return FicFondoConfig.PARK ? "on" : "off (stays after the volley)";
+            case 8: return PRESET_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARK_PRESET))];
+            case 9: return String.format(Locale.US, "%.1f", parkPoseStatic()[0]);
+            case 10: return String.format(Locale.US, "%.1f", parkPoseStatic()[1]);
+            case 11: return String.format(Locale.US, "%.1f", FicFondoConfig.PARK_NOT_BEFORE_S);
+            case 12: return FicFondoConfig.VIA ? "on" : "off";
+            case 13: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_X);
+            case 14: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_Y);
+            case 15: return String.format(Locale.US, "%.1f", FicFondoConfig.START_X);
+            default: return "";
+        }
+    }
+
     @Override
     protected void initTelemetry() {
-        telemetry.addLine("Fondo: dpad left/right = wait -/+ 1 s; back = field. PRELOAD at CELL 2, PARK TOP");
-        telemetry.addData("wait", "%.0f s", WAIT_S);
+        telemetry.addLine("Fondo: dpad up/down = line, left/right = change; back = field. Poses RED in.");
+        for (int i = 0; i < LINES.length; i++)
+            telemetry.addLine((i == line ? "> " : "   ") + LINES[i] + ": " + value(i));
+        double[] a = aimPose();
+        telemetry.addData("aim heading", "%.1f deg%s", a[2], FicFondoConfig.AIM_AUTO_H ? " (auto)" : "");
         startTelemetry();
     }
 
     @Override
     protected void startTelemetry() {
         telemetry.addData("field", FicStartCorrection.summary());
-        Pose s = pose(FONDO_START);
+        double[] st = startRed();
+        Pose s = pose(st);
         telemetry.addData("START " + (isBlue() ? "BLUE" : "RED"),
                 FicStartCorrection.describe(s.x(), s.y(), Math.toDegrees(s.heading())));
-        telemetry.addLine(FicStartCorrection.placement(isBlue(), FONDO_START, 2 * FIELD_CENTER_IN));
+        telemetry.addLine(FicStartCorrection.placement(isBlue(), st, 2 * FIELD_CENTER_IN));
         telemetry.addLine(FicStartCorrection.FRAME);
     }
 
     @Override
     protected void extraTelemetry() {
-        telemetry.addData("wait", "%.0f s", WAIT_S);
-        telemetry.addData("park", "TOP");
+        telemetry.addData("wait", "%.1f s", FicFondoConfig.WAIT_S);
+        telemetry.addData("park", FicFondoConfig.PARK ? String.format(Locale.US, "%s (%.1f, %.1f) not before %.1f s",
+                PRESET_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARK_PRESET))], parkPoseStatic()[0],
+                parkPoseStatic()[1], FicFondoConfig.PARK_NOT_BEFORE_S) : "off");
     }
 
     @Override
     protected void route() {
         segment("wait");
-        follower.hold(pose(FONDO_START));
-        while (opModeIsActive() && t() < WAIT_S) loop("wait");
+        follower.hold(pose(startRed()));
+        while (opModeIsActive() && t() < FicFondoConfig.WAIT_S) loop("wait");
+        if (!FicFondoConfig.SHOOT || carried <= 0) { event = "no volley (SHOOT off)"; return; }
+        aim = aimPose();
+        double here2aim = travelS(red(follower.pose()), aim);
+        if (t() + here2aim + VOLLEY_S > FicFondoConfig.SHOOT_BY_S || (FicFondoConfig.PARK && !fits(here2aim + VOLLEY_S, aim))) {
+            event = "no time for the volley: PARK"; return;
+        }
         segment("shoot 1");
-        drive(pose(FONDO_AIM), 1.5);
-        volley(FONDO_AIM, false, false, carried);   // CELL 2 only, no look: it never crosses to the first CELL
+        travel(pose(aim), Math.max(1.5, 1.5 * here2aim + 1.0));
+        volley(aim, !FicFondoConfig.CELL_SECOND, false, carried);   // no look: it never switches CELL
         carried = 0;
+    }
+
+    @Override
+    protected void park() {
+        if (!FicFondoConfig.PARK) { step = "done (no PARK)"; return; }
+        // Wait for a partner to pass, but never so long that the PARK no longer fits.
+        double[] here = red(follower.pose());
+        double latest = AUTO_S - PARK_MARGIN_S - parkTravelS(FicFondoConfig.VIA ? viaPose() : here)
+                - (FicFondoConfig.VIA ? travelS(here, viaPose()) : 0.0);
+        if (t() < FicFondoConfig.PARK_NOT_BEFORE_S) {
+            segment("wait for PARK");
+            follower.hold(pose(here));
+            while (opModeIsActive() && t() < Math.min(FicFondoConfig.PARK_NOT_BEFORE_S, latest)) loop("wait for PARK");
+        }
+        if (FicFondoConfig.VIA) {
+            segment("via");
+            double[] v = viaPose();
+            travel(pose(v), Math.max(1.5, 1.5 * travelS(red(follower.pose()), v) + 1.0));
+        }
+        super.park();
+    }
+
+    static double[] parkPoseStatic() {
+        int k = FicFondoConfig.PARK_PRESET;
+        if (k >= 0 && k < PARK_PRESETS.length) return PARK_PRESETS[k];
+        return new double[]{clampIn(FicFondoConfig.PARK_X), clampIn(FicFondoConfig.PARK_Y), FicFondoConfig.PARK_H};
+    }
+
+    static double[] viaPose() {
+        return new double[]{clampIn(FicFondoConfig.VIA_X), clampIn(FicFondoConfig.VIA_Y), FicFondoConfig.VIA_H};
     }
 }
