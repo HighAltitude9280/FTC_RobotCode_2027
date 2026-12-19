@@ -56,6 +56,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     /** LT with no tags and no AUTO pose: turn to this driver-frame heading (degrees, the "driver heading" telemetry,
      *  re-centred by Options). Off until measured in the pit: aim the robot by hand, read it, set it here. */
     public static boolean USE_DRIVER_AIM = false;
+    /** LT held across the field's middle: switch CELL once this far (inches) past it. */
+    public static double CELL_SWITCH_IN = 6.0;
     public static double DRIVER_AIM_DEG_RED = 0.0, DRIVER_AIM_DEG_BLUE = 0.0;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
@@ -297,6 +299,20 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
      */
     private double ltTurn(double now) {
         Pose pose = odometry.pose();
+        // Crossing the field's middle with LT still held switches to that half's CELL (Tupu, 19-dec), with
+        // CELL_SWITCH_IN of hysteresis so it does not flip on the line.
+        if (poseKnown && ltCell != FicAutoShoot.Cell.AUTO) {
+            double c = FicThreeTipAuto.FIELD_CENTER_IN, own = frameBlue ? 2 * c - pose.y() : pose.y();
+            FicAutoShoot.Cell half = own < c - CELL_SWITCH_IN ? FicAutoShoot.Cell.B
+                    : own > c + CELL_SWITCH_IN ? FicAutoShoot.Cell.A : ltCell;
+            if (half != ltCell) {
+                ltCell = quadrantCell();
+                vision = new FicTeleOpAim(robot.limelight, frameBlue, ltCell);
+                sawAim = false;
+                alignedSince = -1;
+                record("cell_switch", now);
+            }
+        }
         double h = pose.heading();
         boolean fresh = robot.limelight.isNewFrame() && robot.limelight.hasFreshResult();
         double tagError = fresh ? vision.errorDeg() : Double.NaN;
