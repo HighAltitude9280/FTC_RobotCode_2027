@@ -31,12 +31,15 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      *  only x that clears both the far FLOWER (x <= 49.6) and the centre line (70.6) leaves ~2 in a side; blue crossed
      *  the centre line in 4 of 10 runs (twin, 19-dec, G402). At y 127.0 the robot's top (135.5) passes under the FLOWER's
      *  base (y >= 136.2), so x stays on the HIVE's 57.8 with 4.4 in to the centre line. 35 in to the mouth. */
-    static final double[] FAR_WALL = {58.6, 132.0, 88.9};
+    static final double[] FAR_WALL = {58.6, 128.5, 88.7};
     /* Tupu, 19-dec: the third volley at the same distance as the first (~41 in from the wall to the CELL's mouth).
      * Mouth of the second CELL at (57.8, 91.7) [mirror of the first's ~49.5 through the field centre]. x 58.6: at 60.1 (the
      * gap's middle) blue crossed the centre line in 3 of 5 twin runs (G402); 58.6 leaves 0.5 in to the far FLOWER (x <= 49.6)
-     * and 3.5 in to the centre line (70.6); heading 88.9 aims the shooter at the mouth; y 132.0 keeps the corner 0.5 in off
-     * the wall: 40.3 in to the mouth, 0.7 in short of the first volley's. Closer, the corner reaches the wall. */
+     * and 3.5 in to the centre line (70.6); heading 88.9 aims the shooter at the mouth; y 131.0 keeps the corner 1.5 in off
+     * the wall: 39.3 in to the mouth, 1.7 in short of the first volley's. At 132.0 (0.5 in) the robot stuck on the way in
+     * (twin, 19-dec: a 9 s third volley in 2 of 5 red runs, no PARK). With the pala the far FLOWER ends nearer: at
+     * 131.0 red still stopped at y 128.4 (blocked) and waited the 4 s aim limit, so the pose is 128.5 (~36.8 in to the
+     * mouth; heading 88.7 aims at it): the closest the robot reaches after the pala pull. */
     /** Volley 2 also from FAR_WALL instead of SHOOT_SECOND (twin, 19-dec, 20 seeds: red 1/20 with 2 TIPs, its 4 balls
      *  out; off). */
     static final boolean SHOT2_FAR_WALL = false;
@@ -55,6 +58,11 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     /** Our PARK end defaults to the BOTTOM (toward the audience; Tupu, 19-dec): partner TOP. Dpad up/left in init
      *  still pick TOP / CENTRE. */
     { partner = Partner.TOP; }
+
+    /** Extra time the far-wall volley must leave before PARK [twin, 19-dec: with the pala's pulls, 2 of 5 red runs
+     *  shot from the far wall and ended ~8 in short of the PARK at 30 s: the volley took 9 s from 19.7 s; 1.5 s did
+     *  not change the choice]. */
+    static final double FAR_WALL_MARGIN_S = 1.5;
 
     /** True until the pre-load volley: the first CELL is aimed from START. */
     protected boolean fromWall = true;
@@ -92,6 +100,13 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         if (gamepad1.back && !lastBack) FicStartCorrection.next();
         lastBack = gamepad1.back;
         mode = Mode.QUALIS;
+    }
+
+    /** The qualis AUTO always lowers the pala at its FLOWER pulls (Tupu, 19-dec), whatever Scoop.USE_IN_AUTO says;
+     *  the No Flower OpModes still override this to false. */
+    @Override
+    protected boolean usesScoop() {
+        return !chassisOnly;
     }
 
     @Override
@@ -151,6 +166,6 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     private boolean fitsFarWall() {
         double[] here = red(follower.pose());
         double work = travelS(here, FAR_WALL) + LOOK_S + VOLLEY_S;
-        return t() + work <= LAST_RELEASE_S && fits(work, FAR_WALL);
+        return t() + work <= LAST_RELEASE_S && fits(work + FAR_WALL_MARGIN_S, FAR_WALL);
     }
 }
