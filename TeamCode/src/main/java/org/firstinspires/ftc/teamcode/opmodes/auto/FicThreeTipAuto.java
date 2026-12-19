@@ -706,6 +706,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         return fired > 0;
     }
 
+    /** Flywheel target for a volley from `aim` at the first (true) or second CELL. */
+    protected double volleyRpm(double[] aim, boolean first) {
+        return first ? (volleys == 0 ? RPM_FIRST : RPM_FIRST_SETTLED) : RPM;
+    }
+
     /** Holds the aim pose until the robot is on it and the flywheel is at speed (both bounded by SPINUP_S), opens the
      *  gate and feeds for FEED_S, closes it. With look, it also reads the CELL's tags while it settles: when they say
      *  the CELL is down (none for LOOK_S on the aim, at least TIP_SETTLE_S after the last volley) it does not
@@ -714,7 +719,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected int volley(double[] aim, boolean first, boolean look, int balls) {
         if (chassisOnly) return holdAim(aim, first, balls);
         if (t() > LAST_RELEASE_S) return 0;
-        robot.shooter.setTargetRPM(first ? (volleys == 0 ? RPM_FIRST : RPM_FIRST_SETTLED) : RPM);
+        robot.shooter.setTargetRPM(volleyRpm(aim, first));
         Pose target = pose(aim);
         follower.hold(target);
         ElapsedTime w = new ElapsedTime();

@@ -10,9 +10,10 @@ import com.pedropathing.math.Pose;
  *   <li>START = the first volley's pose ({@link #WALL_START}): square against the audience wall, intake (front)
  *       touching it, centred on the HIVE; the shooter faces the first CELL ~41 in away. The pre-loads go from there at
  *       RPM_FIRST (2160, the TeleOp's wall shot): TIP 1.</li>
- *   <li>Side FLOWER, then the volley at the second CELL from SHOOT_SECOND (4 of 8).</li>
- *   <li>Far FLOWER, then the second volley at the second CELL (TIP 2): from the far wall ({@link #FAR_WALL}, the mirror
- *       of the first volley) when that still leaves time to PARK, else from SHOOT_SECOND.</li>
+ *   <li>Side FLOWER, then the volley at the second CELL from SHOOT_SECOND at {@link #SECOND_RPM} (4 of 8).</li>
+ *   <li>Far FLOWER, then the second volley at the second CELL (TIP 2) from SHOOT_SECOND. A far-wall variant
+ *       ({@link #FAR_WALL}, when it still leaves time to PARK) is behind {@link #SHOT3_FAR_WALL}, off: it missed more
+ *       in the twin.</li>
  *   <li>PARK in the middle of the LOADING ZONE's depth; which end is chosen in init, since in QUALIS the partner may park
  *       in the same zone.</li>
  * </ol>
@@ -31,6 +32,20 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      *  the centre line in 4 of 10 runs (twin, 19-dec, G402). At y 127.0 the robot's top (135.5) passes under the FLOWER's
      *  base (y >= 136.2), so x stays on the HIVE's 57.8 with 4.4 in to the centre line. 35 in to the mouth. */
     static final double[] FAR_WALL = {57.8, 127.0, 90.0};
+    /** Volley 2 also from FAR_WALL instead of SHOOT_SECOND (twin, 19-dec, 20 seeds: red 1/20 with 2 TIPs, its 4 balls
+     *  out; off). */
+    static final boolean SHOT2_FAR_WALL = false;
+    /** Flywheel target of this route's volleys at the second CELL from SHOOT_SECOND [twin, 19-dec, 30-50 seeds a
+     *  side: at 2200 the balls that miss go long, 3.0 % of them; at 2160-2180, 0.4 %; at 2140 they go short]. 2170 also
+     *  fits the TeleOp's 2160 from the wall (robot) at the same ~41 in. */
+    static final double SECOND_RPM = 2170.0;
+    /** Flywheel target from FAR_WALL [twin, 19-dec: 2200-2260 all miss 2.8-12 %, short and long; the pose, not the
+     *  number]. */
+    static final double FAR_WALL_RPM = 2200.0;
+    /** The third volley from FAR_WALL when it fits (Joaquin's choice) or always from SHOOT_SECOND. Off: in the twin
+     *  (19-dec, 50 seeds a side) the far wall made >= 2 TIPs in 86 % / 78 % (red / blue) of the runs, SHOOT_SECOND at
+     *  SECOND_RPM in 88 % / 94 %; the 35 in shot from the far wall scatters both short and long. */
+    static final boolean SHOT3_FAR_WALL = false;
 
     /** True until the pre-load volley: the first CELL is aimed from START. */
     protected boolean fromWall = true;
@@ -50,6 +65,13 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         if (first && fromWall) return startPose();
         if (!first && farWallShot) return FAR_WALL;
         return super.aimFor(first);
+    }
+
+    @Override
+    protected double volleyRpm(double[] aim, boolean first) {
+        if (!first && aim == FAR_WALL) return FAR_WALL_RPM;
+        if (!first) return SECOND_RPM;
+        return super.volleyRpm(aim, first);
     }
 
     @Override
@@ -100,7 +122,9 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         segment("side flower");
         pull(FLOWER_SIDE);
         segment("shoot 2");
-        shoot(2.5);   // with the look's fallback: the first CELL still up (TIP 1 short) gets what it lacks
+        farWallShot = SHOT2_FAR_WALL && !firstUp && fitsFarWall();
+        shoot(2.5);
+        farWallShot = false;   // with the look's fallback: the first CELL still up (TIP 1 short) gets what it lacks
 
         if (!inTime(beforeFlower(FLOWER_FAR), pullSeconds(), FLOWER_FAR, false)) return;
         segment("far flower");
@@ -108,7 +132,7 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         // Back straight out of the base before turning toward the second CELL.
         drive(pose(beforeFlower(FLOWER_FAR)), 1.5);
         segment("shoot 3");
-        farWallShot = !firstUp && fitsFarWall();
+        farWallShot = SHOT3_FAR_WALL && !firstUp && fitsFarWall();
         if (farWallShot) event = "shot 3 from the far wall";
         shoot(3.0);
         farWallShot = false;
