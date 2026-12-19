@@ -86,6 +86,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private String aimSource = "-";
     private int rpmOffset, gateSteps;
     private boolean poseKnown;
+    private final boolean[] held = new boolean[11];
     private FicAutoShoot.Cell ltCell = FicAutoShoot.Cell.AUTO;
     private String cellText = "-";
 
@@ -124,7 +125,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             while (opModeIsActive()) {
                 robot.periodic();
                 odometry.update();
-                if (gamepad1.optionsWasPressed()) {
+                if (pressed(0, gamepad1.options)) {
                     robot.drivetrain.resetYaw();
                     odometry.rebaseYaw();
                 } else {
@@ -190,12 +191,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     }
 
     private void readOperator(double now) {
-        if (gamepad2.leftBumperWasPressed()) robot.scoop.deploy();
-        if (gamepad2.rightBumperWasPressed()) robot.scoop.stow();
-        if (gamepad2.aWasPressed()) intakeMode = IntakeMode.IN;
-        if (gamepad2.yWasPressed()) intakeMode = IntakeMode.OUT;
-        boolean up = gamepad2.dpadUpWasPressed();
-        boolean down = gamepad2.dpadDownWasPressed();
+        if (pressed(1, gamepad2.left_bumper)) robot.scoop.deploy();
+        if (pressed(2, gamepad2.right_bumper)) robot.scoop.stow();
+        if (pressed(3, gamepad2.a)) intakeMode = IntakeMode.IN;
+        if (pressed(4, gamepad2.y)) intakeMode = IntakeMode.OUT;
+        boolean up = pressed(5, gamepad2.dpad_up);
+        boolean down = pressed(6, gamepad2.dpad_down);
         int step = (up ? 1 : 0) - (down ? 1 : 0);
         if (gamepad2.share) {
             // Allow one endpoint to clip at the servo limit while keeping useful travel for the other.
@@ -203,15 +204,15 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
-        if (gamepad2.dpadRightWasPressed()) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
+        if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
-        boolean toggleGate = gamepad2.bWasPressed();
-        boolean pulse = gamepad2.dpadLeftWasPressed();
+        boolean toggleGate = pressed(8, gamepad2.b);
+        boolean pulse = pressed(9, gamepad2.dpad_left);
         if (shot == Shot.NONE) {
             if (toggleGate) gateOpen = !gateOpen;
             if (pulse) manualPulseUntil = now + PULSE_SECONDS;
         }
-        if (gamepad2.xWasPressed()) {
+        if (pressed(10, gamepad2.x)) {
             intakeMode = IntakeMode.OFF;
             idleEnabled = false;
             manualPulseUntil = 0;
@@ -388,6 +389,14 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         }
         Pose p = odometry.pose();
         return Math.atan2(y - p.y(), x - p.x()) + Math.PI;
+    }
+
+    /** Rising edge of a button from its raw state, read once per loop (like FicSubsystemTest, whose LB moves the pala
+     *  on the robot; Tupu, 19-dec: with the SDK's xWasPressed() edges the operator's LB/RB did nothing). */
+    private boolean pressed(int button, boolean down) {
+        boolean edge = down && !held[button];
+        held[button] = down;
+        return edge;
     }
 
     private double shotRpm() {
