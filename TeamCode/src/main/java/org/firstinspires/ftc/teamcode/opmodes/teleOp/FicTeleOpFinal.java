@@ -40,8 +40,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * <p>Operator (gamepad 2):
  * <ul>
- *   <li>Pala fully manual: LB held lowers it, RB held raises it (SCOOP_RATE); no preset positions, nothing moves it at
- *       INIT or START.
+ *   <li>Pala fully manual: LB held lowers it, RB held raises it (SCOOP_RATE), from STOWED on the first press, within
+ *       STOWED/DEPLOYED +- SCOOP_MARGIN; nothing moves it at INIT or START.
  *       A selects intake; Y selects outtake.</li>
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
@@ -63,6 +63,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double CELL_SWITCH_IN = 6.0;
     /** Camera snapshots on LT presses (1st and every 5th), for the exposure. */
     public static boolean SNAPSHOTS = true;
+    /** How far past STOWED (up) and DEPLOYED (down) the manual pala may go, for a servo that is a bit off. */
+    public static double SCOOP_MARGIN = 0.05;
     public static double DRIVER_AIM_DEG_RED = 0.0, DRIVER_AIM_DEG_BLUE = 0.0;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
@@ -224,8 +226,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
                 double mid = (FicBotConstants.Scoop.STOWED_POSITION + FicBotConstants.Scoop.DEPLOYED_POSITION) / 2;
                 telemetry.addData("scoop", Double.isNaN(lastScoopCommand) ? "untouched" : lastScoopCommand > mid ? "DOWN" : "up");
-                telemetry.addData("pala (op LB down, RB up)", "%.3f (last sent by any OpMode %.3f)", lastScoopCommand,
-                        ServoScoopIO.lastCommanded);
+                telemetry.addData("pala (op LB down, RB up)", "%.3f (last sent by any OpMode %.3f)", lastScoopCommand, ServoScoopIO.lastCommanded);
                 telemetry.addData("drive", robotCentric ? "ROBOT-CENTRIC (Share/Back = field)" : "field-centric");
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("aim target / error", "%.1f / %.1f deg", Math.toDegrees(aimTarget), headingPid.lastErrorDeg());
@@ -264,18 +265,22 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             rpmOffset += 20 * step;
         }
         // Fully manual pala (Tupu, 19-dec): only LB (lower) and RB (raise), held, at SCOOP_RATE; the triggers do not
-        // touch it. Nothing moves it at INIT or START: the first press starts from the last position any OpMode sent
-        // (ServoScoopIO.lastCommanded), else STOWED. Lower = toward DEPLOYED (the larger position).
+        // touch it. Nothing moves it at INIT or START. The first press starts from STOWED, never from what an earlier
+        // OpMode left: the SDK floats the servos when an OpMode stops (LynxServoController.floatHardware -> pwmDisable),
+        // so the pala may have dropped or been moved by hand since, and resuming an AUTO's DEPLOYED drove it to the
+        // floor on one RB press (27a0e95, robot). It stays within STOWED - SCOOP_MARGIN .. DEPLOYED + SCOOP_MARGIN: below
+        // that, RB turned it past up and over the top onto the robot, where the servo stalls.
         double dt = lastOperatorT < 0 ? 0 : Math.min(0.1, now - lastOperatorT);
         lastOperatorT = now;
         boolean lower = gamepad2.left_bumper, raise = gamepad2.right_bumper;
         if (lower != raise) {
             if (Double.isNaN(scoopPos)) {
-                double last = ServoScoopIO.lastCommanded;
-                scoopPos = Double.isFinite(last) ? last : FicBotConstants.Scoop.STOWED_POSITION;
+                scoopPos = FicBotConstants.Scoop.STOWED_POSITION;
                 scoopLog.row("start_from", fmt(scoopPos), lower, raise, fmt(gamepad2.left_trigger), fmt(gamepad2.right_trigger));
             }
-            scoopPos = Range.clip(scoopPos + (lower ? 1 : -1) * SCOOP_RATE * dt, 0, 1);
+            double stowed = FicBotConstants.Scoop.STOWED_POSITION, deployed = FicBotConstants.Scoop.DEPLOYED_POSITION;
+            scoopPos = Range.clip(scoopPos + (lower ? 1 : -1) * SCOOP_RATE * dt,
+                    Math.max(0, Math.min(stowed, deployed) - SCOOP_MARGIN), Math.min(1, Math.max(stowed, deployed) + SCOOP_MARGIN));
         }
         if (now - lastScoopBeat >= 0.5) {   // twice a second: proves nothing else moved it, and shows the buttons
             lastScoopBeat = now;
