@@ -23,8 +23,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * <p>Driver (gamepad 1):
  * <ul>
  *   <li>Sticks: field-centric from AUTO (left = move, right X = turn). Options re-centres. RB slows the drive.</li>
- *   <li>RT held: hold the press position (never the heading: only LT turns the robot), spin up, pulse the indexer in
- *       reverse and open the gate on speed.
+ *   <li>RT held: hold the press position (never the heading: only LT turns the robot), pulse the indexer in reverse,
+ *       then spin up and open the gate on speed.
  *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
  *   <li>LT held: hold the press position and aim with the Limelight at our alliance's CELL in the robot's half of the
  *       field (audience half: the CELL by our drivers' wall's side, SHOOT_FIRST's; far half: SHOOT_SECOND's), from the
@@ -239,7 +239,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             ltCell = quadrantCell();
             vision = new FicTeleOpAim(robot.limelight, frameBlue, ltCell);
         }
-        enter(shot == Shot.LT ? Phase.ALIGN : Phase.SPIN_UP, now);
+        enter(shot == Shot.LT ? Phase.ALIGN : Phase.PULSE, now);
     }
 
     /** A finite result is a camera turn command. NaN leaves rotation to the pose controller. */
@@ -254,7 +254,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             } else if (alignedSince < 0) {
                 alignedSince = now;
             } else if (now - alignedSince >= FicAutoShoot.ALIGNED_S) {
-                enter(Phase.SPIN_UP, now);
+                enter(Phase.PULSE, now);
                 return Double.NaN;
             }
             return FicTeleOpAim.turn(error);
@@ -270,7 +270,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             aimSource = sawAim ? "VISION (waiting for tags)" : String.format("ODOMETRY -> CELL (%.0f deg)", off);
             if (!sawAim && now - shotStart >= 1.0 && Math.abs(off) <= ODO_AIM_TOL_DEG) {
                 record("odometry_aim", now);
-                enter(Phase.SPIN_UP, now);
+                enter(Phase.PULSE, now);
             }
             return Double.NaN;
         }
@@ -278,7 +278,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             aimSource = "ODOMETRY (no tags)";
             holdHeading = pressPose.heading();
             record("odometry_fallback", now);
-            enter(Phase.SPIN_UP, now);
+            enter(Phase.PULSE, now);
         } else {
             aimSource = sawAim ? "VISION (waiting for tags)" : "SEARCHING";
         }
@@ -304,15 +304,18 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
 
     private double updateShot(double now) {
         if (phase == Phase.CANCELLED) return 0;
-        double target = shotRpm();
+        // The outtake pulse comes first, before the flywheel spins up to the shot (Tupu, 19-dec: it frees the gate
+        // before anything loads the shooter); until then the wheel stays at idle.
+        boolean early = phase == Phase.ALIGN || phase == Phase.PULSE;
+        double target = early ? IDLE_RPM : shotRpm();
         if (robot.shooter.getTargetRPM() != target) settledSince = -1;
         robot.shooter.setTargetRPM(target);
-        if (phase == Phase.SPIN_UP && onSpeed(now)) enter(Phase.PULSE, now);
         if (phase == Phase.PULSE) {
             if (now - phaseStart < PULSE_SECONDS) return PULSE_POWER;
-            enter(Phase.READY, now);
+            enter(Phase.SPIN_UP, now);
+            return 0;   // the shot's RPM is set next loop; on speed is judged against it
         }
-        if (phase == Phase.READY && onSpeed(now)) {
+        if (phase == Phase.SPIN_UP && onSpeed(now)) {
             gateOpen = true;
             enter(Phase.GATE_LEAD, now);
         }
