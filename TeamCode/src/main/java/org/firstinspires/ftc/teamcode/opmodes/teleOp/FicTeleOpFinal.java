@@ -1,147 +1,341 @@
 package org.firstinspires.ftc.teamcode.opmodes.teleOp;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.commands.fic.BurstPacer;
+import org.firstinspires.ftc.teamcode.commands.fic.FicAutoShoot;
 import org.firstinspires.ftc.teamcode.constants.FicBotConstants;
+import org.firstinspires.ftc.teamcode.pedro.FicImuLocalizer;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
+import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
- * Fic Bot TeleOp for the event (Tupu, 18-dec), with plain controls and no automation.
+ * Fic Bot's match TeleOp.
  *
  * <p>Driver (gamepad 1):
  * <ul>
- *   <li>Sticks: field-centric drive (left = move, right X = turn).</li>
- *   <li>RT held: shoot. The flywheel goes to {@link #SHOOT_RPM}; once it is on speed the gate opens and the intake
- *       feeds at {@link #SHOOT_INTAKE_POWER}. The gate stays open while RT is held. Releasing RT closes the gate,
- *       stops the flywheel and gives the intake back to the operator.</li>
- *   <li>RB held: precision mode (drive scaled by {@link #PRECISION_SCALE}).</li>
- *   <li>Options: reset the field-centric heading (forward = where the robot faces now).</li>
+ *   <li>Sticks: field-centric from AUTO (left = move, right X = turn). Options re-centres. RB slows the drive.</li>
+ *   <li>RT held: hold the press pose, spin up, pulse the indexer in reverse and open the gate on speed.
+ *       Feed continuously while held. One vibration after the nominal burst duration cues release.</li>
+ *   <li>LT held: hold the press position and aim with the Limelight, then run one paced burst.
+ *       After one second without usable tags, aim with the press heading from odometry. One vibration on completion.</li>
+ *   <li>Release the active trigger to close the gate and restore manual drive and the operator's intake mode.
+ *       Release both triggers before starting another shot. RT wins a simultaneous initial press.</li>
  * </ul>
  *
  * <p>Operator (gamepad 2):
  * <ul>
- *   <li>LB: scoop down. RB: scoop up.</li>
- *   <li>Cross (A): intake on. Triangle (Y): outtake on. Both stay on until another of these presses.</li>
- *   <li>Square (X): everything off except the drive (intake and flywheel to 0 power, gate closed). Any button turns
- *       its subsystem back on.</li>
- *   <li>Circle (B): toggle the gate (ignored while the driver holds RT).</li>
+ *   <li>LB deploys the scoop; RB stows it. A selects intake; Y selects outtake.</li>
+ *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
+ *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
+ *   <li>D-pad up/down adjusts the shot RPM by 20 for this match.</li>
+ *   <li>Share + D-pad up/down shifts both gate positions by 0.01 for this match. Check both positions in the pit.</li>
  * </ul>
  */
-@Configurable   // Panels: SHOOT_RPM, SHOOT_INTAKE_POWER, INTAKE_POWER, OUTTAKE_POWER, PRECISION_SCALE
-@TeleOp(name = "Fic TeleOp Final (Dios Plan)", group = "Fic")
+@Configurable
+@TeleOp(name = "Fic TeleOp Final (Dios Plan 67 Pancracio)", group = "Fic")
 public class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
+    public static double IDLE_RPM = 1000.0;
     public static double SHOOT_INTAKE_POWER = 0.8;
     public static double INTAKE_POWER = FicBotConstants.IntakeIndexer.IN_POWER;
     public static double OUTTAKE_POWER = FicBotConstants.IntakeIndexer.OUT_POWER;
+    public static double PULSE_SECONDS = 0.15; // Assumed until the pit measures the release pulse.
+    public static double PULSE_POWER = FicBotConstants.IntakeIndexer.OUT_POWER;
     public static double PRECISION_SCALE = 0.4;
     public static double TRIGGER_THRESHOLD = 0.2;
+    public static double HOLD_POSITION_KP = 0.085, HOLD_POSITION_KD = 0.008; // Power per inch, per inch/s.
+    public static double HOLD_HEADING_KP = 2.5, HOLD_HEADING_KD = 0.16; // Power per radian, per rad/s.
+    public static double HOLD_MAX_POWER = 0.45;
 
     private enum IntakeMode { OFF, IN, OUT }
+    private enum Shot { NONE, RT, LT }
+    private enum Phase { ALIGN, SPIN_UP, PULSE, READY, GATE_LEAD, FIRING, DONE, CANCELLED }
+
+    private final ElapsedTime clock = new ElapsedTime();
+    private FicBotContainer robot;
+    private FicImuLocalizer odometry;
+    private Servo gateServo;
+    private RunLog log;
+    private FicTeleOpAim vision;
+    private IntakeMode intakeMode = IntakeMode.OFF;
+    private Shot shot = Shot.NONE;
+    private Phase phase = Phase.DONE;
+    private Pose pressPose;
+    private BurstPacer pacer;
+    private double holdHeading, shotStart, phaseStart, settledSince, alignedSince, manualPulseUntil;
+    private double lastGateCommand = Double.NaN;
+    private boolean sawAim, gateOpen, idleEnabled = true, armed = true, rumbleSent;
+    private boolean frameBlue;
+    private String aimSource = "-";
+    private int rpmOffset, gateSteps;
 
     @Override
     public void runOpMode() {
-        FicBotContainer robot = new FicBotContainer(hardwareMap);
+        robot = new FicBotContainer(hardwareMap);
+        odometry = new FicImuLocalizer(hardwareMap);
+        gateServo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
 
-        // Same frame as FicTeleOp: after a recent AUTO, forward = away from our drivers' wall.
         double offset = FicHeadingHandoff.takeOffset();
+        frameBlue = !Double.isNaN(offset) && FicHeadingHandoff.savedBlue();
         String headingFrom = "INIT (Options re-centres)";
         if (!Double.isNaN(offset)) {
             robot.drivetrain.setFieldOffsetRadians(offset);
-            headingFrom = String.format("AUTO %s (%.0f deg)", FicHeadingHandoff.savedBlue() ? "BLUE" : "RED",
-                    Math.toDegrees(offset));
+            headingFrom = String.format("AUTO %s (%.0f deg)", frameBlue ? "BLUE" : "RED", Math.toDegrees(offset));
         }
-        boolean frameBlue = FicHeadingHandoff.savedBlue();
 
-        telemetry.addLine("Fic TeleOp Final (Dios Plan)");
+        telemetry.addLine("Fic TeleOp Final (Dios Plan 67 Pancracio)");
         telemetry.addData("heading from", headingFrom);
         telemetry.update();
 
-        IntakeMode intakeMode = IntakeMode.OFF;
-        boolean shooting = false, gateOpenedForShot = false;
-        boolean lastOptions = false, lastLb2 = false, lastRb2 = false, lastUp2 = false, lastDown2 = false,
-                lastLeft2 = false, lastRight2 = false;
-
+        log = RunLog.open("FicTeleOpFinal", "event", "mode", "shot_s", "heading_deg", "target_rpm");
         try {
             waitForStart();
             if (isStopRequested()) return;
 
             while (opModeIsActive()) {
                 robot.periodic();
-                FicHeadingHandoff.saveDriverFrame(robot.drivetrain.getFieldHeadingRadians(), frameBlue);
-
-                // ---- Driver: drive
-                boolean options = gamepad1.options;
-                if (options && !lastOptions) robot.drivetrain.resetYaw();
-                lastOptions = options;
-
-                double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
-                robot.drivetrain.driveFieldCentric(
-                        -gamepad1.left_stick_y * scale,
-                        gamepad1.left_stick_x * scale,
-                        gamepad1.right_stick_x * scale);
-
-                // ---- Operator: scoop, intake mode, kill, gate toggle (edges)
-                // Face buttons, same places as the dpad had (18-dec, Tupu): cross = down, triangle = up,
-                // square = left, circle = right (a/y/x/b on the SDK's names).
-                boolean lb2 = gamepad2.left_bumper, rb2 = gamepad2.right_bumper, up2 = gamepad2.y,
-                        down2 = gamepad2.a, left2 = gamepad2.x, right2 = gamepad2.b;
-                if (lb2 && !lastLb2) robot.scoop.deploy();
-                if (rb2 && !lastRb2) robot.scoop.stow();
-                if (down2 && !lastDown2) intakeMode = IntakeMode.IN;
-                if (up2 && !lastUp2) intakeMode = IntakeMode.OUT;
-                boolean shootHeld = gamepad1.right_trigger > TRIGGER_THRESHOLD;
-                if (left2 && !lastLeft2) {
-                    intakeMode = IntakeMode.OFF;
-                    robot.intake.setPower(0.0);
-                    robot.shooter.stop();
-                    robot.gate.close();
+                odometry.update();
+                if (gamepad1.optionsWasPressed()) {
+                    robot.drivetrain.resetYaw();
+                    odometry.rebaseYaw();
+                } else {
+                    FicHeadingHandoff.saveDriverFrame(robot.drivetrain.getFieldHeadingRadians(), frameBlue);
                 }
-                if (right2 && !lastRight2 && !shootHeld) robot.gate.toggle();
-                lastLb2 = lb2; lastRb2 = rb2; lastUp2 = up2; lastDown2 = down2; lastLeft2 = left2;
-                lastRight2 = right2;
 
-                // ---- Driver: shoot
-                if (shootHeld) {
-                    if (!shooting) {
-                        robot.gate.close();                 // nothing reaches the flywheel while it spins up
-                        gateOpenedForShot = false;
-                    }
-                    robot.shooter.setTargetRPM(SHOOT_RPM);
-                    if (!gateOpenedForShot && robot.shooter.isAtTargetRPM()) {
-                        robot.gate.open();
-                        gateOpenedForShot = true;
-                    }
-                } else if (shooting) {
-                    robot.gate.close();
-                    robot.shooter.stop();
-                    gateOpenedForShot = false;
+                double now = clock.seconds();
+                boolean rt = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+                boolean lt = gamepad1.left_trigger > TRIGGER_THRESHOLD;
+                if (shot != Shot.NONE && !(shot == Shot.RT ? rt : lt)) {
+                    gateOpen = false;
+                    shot = Shot.NONE;
                 }
-                shooting = shootHeld;
+                if (!rt && !lt) armed = true;
+                if (armed && (rt || lt)) startShot(rt ? Shot.RT : Shot.LT, now);
 
-                // ---- Intake: the shot feeds once the gate is open; otherwise the operator's mode
+                readOperator(now);
+
                 double intakePower;
-                if (shooting && gateOpenedForShot) intakePower = SHOOT_INTAKE_POWER;
-                else if (intakeMode == IntakeMode.IN) intakePower = INTAKE_POWER;
-                else if (intakeMode == IntakeMode.OUT) intakePower = OUTTAKE_POWER;
-                else intakePower = 0.0;
-                robot.intake.setPower(intakePower);
+                if (shot == Shot.NONE) {
+                    double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
+                    robot.drivetrain.driveFieldCentric(-gamepad1.left_stick_y * scale,
+                            gamepad1.left_stick_x * scale, gamepad1.right_stick_x * scale);
+                    robot.shooter.setTargetRPM(idleEnabled ? IDLE_RPM : 0);
+                    intakePower = now < manualPulseUntil ? PULSE_POWER : operatorIntake();
+                } else {
+                    double turn = phase == Phase.ALIGN ? aim(now) : Double.NaN;
+                    holdPose(turn);
+                    intakePower = updateShot(now);
+                }
 
-                telemetry.addData("shoot", !shooting ? "-" : gateOpenedForShot ? "FIRING" : "SPIN-UP");
+                writeGate();
+                robot.intake.setPower(intakePower);
+                telemetry.addData("shoot", shot == Shot.NONE ? "-" : phase.toString().replace('_', '-'));
                 telemetry.addData("rpm", "%.0f / %.0f", robot.shooter.getCurrentRPM(), robot.shooter.getTargetRPM());
-                telemetry.addData("gate", robot.gate.isOpen() ? "OPEN" : "closed");
+                telemetry.addData("gate", gateOpen ? "OPEN" : "closed");
                 telemetry.addData("intake", "%s %.2f", intakeMode, intakePower);
                 telemetry.addData("scoop", robot.scoop.isDeployed() ? "DOWN" : "up");
                 telemetry.addData("precision", gamepad1.right_bumper);
                 telemetry.addData("heading", "%.1f", robot.drivetrain.getHeadingDegrees());
                 telemetry.addData("heading from", headingFrom);
+                telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
+                telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
+                telemetry.addData("aim", aimSource);
+                telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
                 telemetry.update();
             }
         } finally {
             robot.stopAll();
+            gateOpen = false;
+            lastGateCommand = Double.NaN;
+            writeGate();
+            log.close();
+        }
+    }
+
+    private void readOperator(double now) {
+        if (gamepad2.leftBumperWasPressed()) robot.scoop.deploy();
+        if (gamepad2.rightBumperWasPressed()) robot.scoop.stow();
+        if (gamepad2.aWasPressed()) intakeMode = IntakeMode.IN;
+        if (gamepad2.yWasPressed()) intakeMode = IntakeMode.OUT;
+        boolean up = gamepad2.dpadUpWasPressed();
+        boolean down = gamepad2.dpadDownWasPressed();
+        int step = (up ? 1 : 0) - (down ? 1 : 0);
+        if (gamepad2.share) {
+            // Allow one endpoint to clip at the servo limit while keeping useful travel for the other.
+            gateSteps = (int) Range.clip(gateSteps + step, -10, 10);
+        } else {
+            rpmOffset += 20 * step;
+        }
+
+        boolean toggleGate = gamepad2.bWasPressed();
+        boolean pulse = gamepad2.dpadLeftWasPressed();
+        if (shot == Shot.NONE) {
+            if (toggleGate) gateOpen = !gateOpen;
+            if (pulse) manualPulseUntil = now + PULSE_SECONDS;
+        }
+        if (gamepad2.xWasPressed()) {
+            intakeMode = IntakeMode.OFF;
+            idleEnabled = false;
+            manualPulseUntil = 0;
+            gateOpen = false;
+            if (shot != Shot.NONE) phase = Phase.CANCELLED;
+            robot.shooter.stop();
+        }
+    }
+
+    private void startShot(Shot next, double now) {
+        shot = next;
+        armed = false;
+        gateOpen = false;
+        idleEnabled = true;
+        rumbleSent = false;
+        manualPulseUntil = 0;
+        pressPose = odometry.pose();
+        holdHeading = pressPose.heading();
+        shotStart = now;
+        settledSince = alignedSince = -1;
+        sawAim = false;
+        aimSource = shot == Shot.LT ? "SEARCHING" : "ODOMETRY (RT)";
+        if (shot == Shot.LT) vision = new FicTeleOpAim(robot.limelight, frameBlue);
+        enter(shot == Shot.LT ? Phase.ALIGN : Phase.SPIN_UP, now);
+    }
+
+    /** A finite result is a camera turn command. NaN leaves rotation to the pose controller. */
+    private double aim(double now) {
+        double error = vision.errorDeg();
+        if (Double.isFinite(error)) {
+            sawAim = true;
+            holdHeading = odometry.pose().heading();
+            aimSource = "VISION";
+            if (Math.abs(error) > FicAutoShoot.TX_TOL_DEG) {
+                alignedSince = -1;
+            } else if (alignedSince < 0) {
+                alignedSince = now;
+            } else if (now - alignedSince >= FicAutoShoot.ALIGNED_S) {
+                enter(Phase.SPIN_UP, now);
+                return Double.NaN;
+            }
+            return FicTeleOpAim.turn(error);
+        }
+
+        alignedSince = -1;
+        if (!sawAim && now - shotStart >= 1.0) {
+            aimSource = "ODOMETRY (no tags)";
+            holdHeading = pressPose.heading();
+            record("odometry_fallback", now);
+            enter(Phase.SPIN_UP, now);
+        } else {
+            aimSource = sawAim ? "VISION (waiting for tags)" : "SEARCHING";
+        }
+        return Double.NaN;
+    }
+
+    private void holdPose(double visionTurn) {
+        Pose pose = odometry.pose();
+        Velocity velocity = odometry.velocity();
+        double x = HOLD_POSITION_KP * (pressPose.x() - pose.x()) - HOLD_POSITION_KD * velocity.vx;
+        double y = HOLD_POSITION_KP * (pressPose.y() - pose.y()) - HOLD_POSITION_KD * velocity.vy;
+        double cos = Math.cos(pose.heading());
+        double sin = Math.sin(pose.heading());
+        double headingError = holdHeading - pose.heading();
+        // Pedro: +Y is left of +X, and positive angles are CCW. Drivetrain: strafe right, rotate CW.
+        double forward = cos * x + sin * y;
+        double right = sin * x - cos * y;
+        double turn = -HOLD_HEADING_KP * Math.atan2(Math.sin(headingError), Math.cos(headingError))
+                + HOLD_HEADING_KD * velocity.omega;
+        robot.drivetrain.driveRobotCentric(limitHold(forward), limitHold(right),
+                Double.isNaN(visionTurn) ? limitHold(turn) : visionTurn);
+    }
+
+    private double updateShot(double now) {
+        if (phase == Phase.CANCELLED) return 0;
+        double target = shotRpm();
+        if (robot.shooter.getTargetRPM() != target) settledSince = -1;
+        robot.shooter.setTargetRPM(target);
+        if (phase == Phase.SPIN_UP && onSpeed(now)) enter(Phase.PULSE, now);
+        if (phase == Phase.PULSE) {
+            if (now - phaseStart < PULSE_SECONDS) return PULSE_POWER;
+            enter(Phase.READY, now);
+        }
+        if (phase == Phase.READY && onSpeed(now)) {
+            gateOpen = true;
+            enter(shot == Shot.RT ? Phase.FIRING : Phase.GATE_LEAD, now);
+        }
+        if (phase == Phase.GATE_LEAD && now - phaseStart >= FicAutoShoot.GATE_LEAD_S) {
+            pacer = new BurstPacer();
+            enter(Phase.FIRING, now);
+        }
+        if (phase != Phase.FIRING) return 0;
+
+        double feedTime = now - phaseStart;
+        if (shot == Shot.RT) {
+            if (feedTime >= FicAutoShoot.FEED_S) signalBurst(now);
+            return SHOOT_INTAKE_POWER;
+        }
+        boolean push = pacer.update(feedTime, robot.shooter.getRPMError());
+        if (pacer.done(feedTime)) {
+            gateOpen = false;
+            signalBurst(now);
+            enter(Phase.DONE, now);
+            return 0;
+        }
+        return push ? INTAKE_POWER : 0;
+    }
+
+    private boolean onSpeed(double now) {
+        if (!robot.shooter.isAtTargetRPM() || robot.shooter.getTargetRPM() <= 0) {
+            settledSince = -1;
+            return false;
+        }
+        if (settledSince < 0) settledSince = now;
+        return shot == Shot.RT || now - settledSince >= FicAutoShoot.SETTLE_S;
+    }
+
+    private void signalBurst(double now) {
+        if (rumbleSent) return;
+        rumbleSent = true;
+        gamepad1.rumble(200);
+        record("burst_complete", now);
+    }
+
+    private void record(String event, double now) {
+        log.row(event, shot, now - shotStart, Math.toDegrees(holdHeading), shotRpm());
+    }
+
+    private void enter(Phase next, double now) {
+        phase = next;
+        phaseStart = now;
+    }
+
+    private double shotRpm() {
+        return Math.max(0, SHOOT_RPM + rpmOffset);
+    }
+
+    private static double limitHold(double power) {
+        return Range.clip(power, -HOLD_MAX_POWER, HOLD_MAX_POWER);
+    }
+
+    private double operatorIntake() {
+        if (intakeMode == IntakeMode.IN) return INTAKE_POWER;
+        if (intakeMode == IntakeMode.OUT) return OUTTAKE_POWER;
+        return 0;
+    }
+
+    private void writeGate() {
+        double base = gateOpen ? FicBotConstants.Gate.OPEN_POSITION : FicBotConstants.Gate.CLOSED_POSITION;
+        double position = Range.clip(base + gateSteps * 0.01, 0, 1);
+        if (position != lastGateCommand) {
+            gateServo.setPosition(position);
+            lastGateCommand = position;
         }
     }
 }
