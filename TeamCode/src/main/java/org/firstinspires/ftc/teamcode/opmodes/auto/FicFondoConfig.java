@@ -27,7 +27,11 @@ public final class FicFondoConfig {
     public static boolean PARK = true;
     public static int PARK_PRESET = 0;
     public static double PARK_X = 10.5, PARK_Y = 118.5, PARK_H = 180.0;
-    /** It does not start for PARK before this MATCH time (s): waits where it shot, so a partner can pass first. */
+    /** Which AUTO the partner runs: 0 Fic Pared (goes to the far wall at ~13-16.5 s: this robot parks at once, out of its
+     *  way), 1 Fic Pared Garden (shoots from SHOOT_SECOND beside our PARK at ~10.7-15.7 s and parks by ~17.7 s: this
+     *  robot waits at the far wall until 18 s, then parks), 2 custom: PARK_NOT_BEFORE_S. */
+    public static int PARTNER = 1;
+    /** Custom (PARTNER 2): it does not start for PARK before this MATCH time (s), waiting where it shot. */
     public static double PARK_NOT_BEFORE_S = 0.0;
     /** A point it goes by on the way to PARK (around a partner's path). */
     public static boolean VIA = false;

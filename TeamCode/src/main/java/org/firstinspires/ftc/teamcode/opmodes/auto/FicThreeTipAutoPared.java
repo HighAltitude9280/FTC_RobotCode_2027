@@ -172,13 +172,20 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         wallVolley(3.0);
     }
 
-    /** Pared Garden (Tupu, 19-dec, no pala): the pre-loads from START, the GARDEN's 4 POLLEN along the audience wall,
-     *  then a volley from the wall at the CELL that is up (START's if the first is still up, else FAR_WALL), then
-     *  PARK. No time for the GARDEN and its volley: straight to PARK. */
+    /** Pared Garden (Tupu, 19-dec, no pala): the pre-loads from START, the GARDEN's 4 POLLEN along the audience wall
+     *  (one straight pass, then zig-zag bumps), then a volley at the CELL that is up (START if the first is still up,
+     *  else SHOOT_SECOND, from the side), then PARK. No time for the GARDEN and its volley: straight to PARK. */
     /** Extra rams into the GARDEN after the first pass (Tupu, 19-dec), and how far it backs off before each (y, in;
      *  GARDEN_PRE is at 14). */
     static final int GARDEN_BUMPS = 2;
     static final double GARDEN_BACKOFF_Y_IN = 17.0;
+    /** Zig-zag on the bumps (Tupu, 19-dec): the 1st turned this much to the robot's right (clockwise), the 2nd as much to
+     *  its left, so the intake sweeps POLLEN the straight pass left beside it. [supuesto: 12 deg] */
+    static final double GARDEN_ZIG_DEG = 12.0;
+    /** Frame half-length / half-width (in, CAD: 429.8 x 425.0 mm) and the gap kept to the side wall on the zig bumps:
+     *  turned, the frame reaches farther toward the wall, so the bump's x moves out just enough to keep this gap
+     *  (Tupu, 19-dec: tight against the frame even if it looks very close). */
+    static final double FRAME_HALF_L_IN = 8.46, FRAME_HALF_W_IN = 8.37, ZIG_WALL_GAP_IN = 0.5;
 
     protected void gardenRoute() {
         segment("shoot 1");
@@ -189,15 +196,23 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         garden();
         // Tupu, 19-dec: once in facing the GARDEN, then ram it again GARDEN_BUMPS times (back off, creep in with the
         // intake on) for the POLLEN the first pass left. Each bump only while the volley and the PARK still fit.
-        double[] back = {GARDEN_PRE[0], GARDEN_BACKOFF_Y_IN, GARDEN_PRE[2]};
-        for (int k = 0; k < GARDEN_BUMPS && inTime(back, CREEP_S + DWELL_S, stop); k++) {
+        for (int k = 0; k < GARDEN_BUMPS; k++) {
+            double zig = (k % 2 == 0 ? -1.0 : 1.0) * GARDEN_ZIG_DEG;   // right (clockwise) first, then left
+            double z = Math.toRadians(Math.abs(zig));
+            double reach = FRAME_HALF_W_IN * Math.cos(z) + FRAME_HALF_L_IN * Math.sin(z);   // centre to the frame, along x
+            double[] back = {Math.max(GARDEN_PRE[0], reach + ZIG_WALL_GAP_IN), GARDEN_BACKOFF_Y_IN, GARDEN_PRE[2] + zig};
+            if (!inTime(back, CREEP_S + DWELL_S, stop)) break;
             segment("garden bump " + (k + 1));
             if (!chassisOnly) robot.intake.intakeIn();
             drive(pose(back), 1.0);
-            creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);
+            creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);   // holds the zig heading, in until it stalls on the wall
         }
+        // Tupu, 19-dec: the second CELL from the side (SHOOT_SECOND, as the three-TIP AUTOs), not from FAR_WALL, which
+        // is where Fic Fondo starts and shoots. The first CELL, if still up, from START as before. Look and fallback as
+        // the three-TIP AUTOs.
         segment("shoot 2");
-        wallVolley(2.5);
+        farWallShot = false;
+        shoot(2.5);
     }
 
     /** A volley from the wall at the CELL believed up (START for the first, FAR_WALL for the second); false (go PARK)

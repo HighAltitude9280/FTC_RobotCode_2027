@@ -31,12 +31,21 @@ public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
      *  [supuesto: not run in the twin]. */
     static final double[][] PARK_PRESETS = {{10.5, 118.5, 180.0}, {10.5, 93.0, 180.0}};
     static final String[] PRESET_NAMES = {"TOP", "BOTTOM", "custom"};
+    static final String[] PARTNER_NAMES = {"Fic Pared", "Fic Pared Garden", "custom"};
+    /** PARK not before (s) per partner: Fic Pared 0; Fic Pared Garden 18 (twin, 19-dec: it parks by 17.2-17.7 s; at
+     *  once, its SHOOT_SECOND volley pushed this robot into the side wall: no LEAVE in 6/6). */
+    static final double[] PARTNER_NOT_BEFORE_S = {0.0, 18.0};
+
+    static double notBeforeS() {
+        int k = FicFondoConfig.PARTNER;
+        return (k >= 0 && k < PARTNER_NOT_BEFORE_S.length) ? PARTNER_NOT_BEFORE_S[k] : FicFondoConfig.PARK_NOT_BEFORE_S;
+    }
     /** CELL mouths (RED Pedro in, robot-twin). */
     static final double[] MOUTH_FIRST = {57.8, 49.5}, MOUTH_SECOND = {57.8, 91.7};
     /** Field limits for a robot centre (in): half the frame (8.6) off each wall. */
     static final double MIN_IN = 8.6, MAX_IN = 141.17 - 8.6;
 
-    private static final String[] LINES = {"wait s", "shoot", "cell", "rpm", "shoot by s", "aim x", "aim y",
+    private static final String[] LINES = {"partner", "wait s", "shoot", "cell", "rpm", "shoot by s", "aim x", "aim y",
             "park", "park preset", "park x", "park y", "park not before s", "via", "via x", "via y", "start x"};
     private int line = 0;
     private boolean lastUp, lastDown, lastLeft, lastRight;
@@ -105,44 +114,46 @@ public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
 
     private static void change(int line, int d) {
         switch (line) {
-            case 0: FicFondoConfig.WAIT_S = Math.max(0.0, Math.min(25.0, FicFondoConfig.WAIT_S + 0.5 * d)); break;
-            case 1: FicFondoConfig.SHOOT = !FicFondoConfig.SHOOT; break;
-            case 2: FicFondoConfig.CELL_SECOND = !FicFondoConfig.CELL_SECOND; break;
-            case 3: FicFondoConfig.RPM = Math.max(0.0, FicFondoConfig.RPM + 20.0 * d); break;
-            case 4: FicFondoConfig.SHOOT_BY_S = Math.max(0.0, Math.min(30.0, FicFondoConfig.SHOOT_BY_S + 0.5 * d)); break;
-            case 5: FicFondoConfig.AIM_X = clampIn(FicFondoConfig.AIM_X + 0.5 * d); break;
-            case 6: FicFondoConfig.AIM_Y = clampIn(FicFondoConfig.AIM_Y + 0.5 * d); break;
-            case 7: FicFondoConfig.PARK = !FicFondoConfig.PARK; break;
-            case 8: FicFondoConfig.PARK_PRESET = (FicFondoConfig.PARK_PRESET + 3 + d) % 3; break;
-            case 9: toCustom(); FicFondoConfig.PARK_X = clampIn(FicFondoConfig.PARK_X + 0.5 * d); break;
-            case 10: toCustom(); FicFondoConfig.PARK_Y = clampIn(FicFondoConfig.PARK_Y + 0.5 * d); break;
-            case 11: FicFondoConfig.PARK_NOT_BEFORE_S = Math.max(0.0, Math.min(29.0, FicFondoConfig.PARK_NOT_BEFORE_S + 0.5 * d)); break;
-            case 12: FicFondoConfig.VIA = !FicFondoConfig.VIA; break;
-            case 13: FicFondoConfig.VIA_X = clampIn(FicFondoConfig.VIA_X + 0.5 * d); break;
-            case 14: FicFondoConfig.VIA_Y = clampIn(FicFondoConfig.VIA_Y + 0.5 * d); break;
-            case 15: FicFondoConfig.START_X = clampIn(FicFondoConfig.START_X + 0.5 * d); break;
+            case 0: FicFondoConfig.PARTNER = (FicFondoConfig.PARTNER + 3 + d) % 3; break;
+            case 1: FicFondoConfig.WAIT_S = Math.max(0.0, Math.min(25.0, FicFondoConfig.WAIT_S + 0.5 * d)); break;
+            case 2: FicFondoConfig.SHOOT = !FicFondoConfig.SHOOT; break;
+            case 3: FicFondoConfig.CELL_SECOND = !FicFondoConfig.CELL_SECOND; break;
+            case 4: FicFondoConfig.RPM = Math.max(0.0, FicFondoConfig.RPM + 20.0 * d); break;
+            case 5: FicFondoConfig.SHOOT_BY_S = Math.max(0.0, Math.min(30.0, FicFondoConfig.SHOOT_BY_S + 0.5 * d)); break;
+            case 6: FicFondoConfig.AIM_X = clampIn(FicFondoConfig.AIM_X + 0.5 * d); break;
+            case 7: FicFondoConfig.AIM_Y = clampIn(FicFondoConfig.AIM_Y + 0.5 * d); break;
+            case 8: FicFondoConfig.PARK = !FicFondoConfig.PARK; break;
+            case 9: FicFondoConfig.PARK_PRESET = (FicFondoConfig.PARK_PRESET + 3 + d) % 3; break;
+            case 10: toCustom(); FicFondoConfig.PARK_X = clampIn(FicFondoConfig.PARK_X + 0.5 * d); break;
+            case 11: toCustom(); FicFondoConfig.PARK_Y = clampIn(FicFondoConfig.PARK_Y + 0.5 * d); break;
+            case 12: FicFondoConfig.PARK_NOT_BEFORE_S = Math.max(0.0, Math.min(29.0, notBeforeS() + 0.5 * d)); FicFondoConfig.PARTNER = 2; break;
+            case 13: FicFondoConfig.VIA = !FicFondoConfig.VIA; break;
+            case 14: FicFondoConfig.VIA_X = clampIn(FicFondoConfig.VIA_X + 0.5 * d); break;
+            case 15: FicFondoConfig.VIA_Y = clampIn(FicFondoConfig.VIA_Y + 0.5 * d); break;
+            case 16: FicFondoConfig.START_X = clampIn(FicFondoConfig.START_X + 0.5 * d); break;
             default: break;
         }
     }
 
     private static String value(int line) {
         switch (line) {
-            case 0: return String.format(Locale.US, "%.1f", FicFondoConfig.WAIT_S);
-            case 1: return FicFondoConfig.SHOOT ? "on" : "off";
-            case 2: return FicFondoConfig.CELL_SECOND ? "2 (second)" : "1 (first)";
-            case 3: return String.format(Locale.US, "%.0f", FicFondoConfig.RPM);
-            case 4: return String.format(Locale.US, "%.1f", FicFondoConfig.SHOOT_BY_S);
-            case 5: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_X);
-            case 6: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_Y);
-            case 7: return FicFondoConfig.PARK ? "on" : "off (stays after the volley)";
-            case 8: return PRESET_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARK_PRESET))];
-            case 9: return String.format(Locale.US, "%.1f", parkPoseStatic()[0]);
-            case 10: return String.format(Locale.US, "%.1f", parkPoseStatic()[1]);
-            case 11: return String.format(Locale.US, "%.1f", FicFondoConfig.PARK_NOT_BEFORE_S);
-            case 12: return FicFondoConfig.VIA ? "on" : "off";
-            case 13: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_X);
-            case 14: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_Y);
-            case 15: return String.format(Locale.US, "%.1f", FicFondoConfig.START_X);
+            case 0: return PARTNER_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARTNER))];
+            case 1: return String.format(Locale.US, "%.1f", FicFondoConfig.WAIT_S);
+            case 2: return FicFondoConfig.SHOOT ? "on" : "off";
+            case 3: return FicFondoConfig.CELL_SECOND ? "2 (second)" : "1 (first)";
+            case 4: return String.format(Locale.US, "%.0f", FicFondoConfig.RPM);
+            case 5: return String.format(Locale.US, "%.1f", FicFondoConfig.SHOOT_BY_S);
+            case 6: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_X);
+            case 7: return String.format(Locale.US, "%.1f", FicFondoConfig.AIM_Y);
+            case 8: return FicFondoConfig.PARK ? "on" : "off (stays after the volley)";
+            case 9: return PRESET_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARK_PRESET))];
+            case 10: return String.format(Locale.US, "%.1f", parkPoseStatic()[0]);
+            case 11: return String.format(Locale.US, "%.1f", parkPoseStatic()[1]);
+            case 12: return String.format(Locale.US, "%.1f", notBeforeS());
+            case 13: return FicFondoConfig.VIA ? "on" : "off";
+            case 14: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_X);
+            case 15: return String.format(Locale.US, "%.1f", FicFondoConfig.VIA_Y);
+            case 16: return String.format(Locale.US, "%.1f", FicFondoConfig.START_X);
             default: return "";
         }
     }
@@ -170,10 +181,11 @@ public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
 
     @Override
     protected void extraTelemetry() {
+        telemetry.addData("partner", PARTNER_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARTNER))]);
         telemetry.addData("wait", "%.1f s", FicFondoConfig.WAIT_S);
         telemetry.addData("park", FicFondoConfig.PARK ? String.format(Locale.US, "%s (%.1f, %.1f) not before %.1f s",
                 PRESET_NAMES[Math.max(0, Math.min(2, FicFondoConfig.PARK_PRESET))], parkPoseStatic()[0],
-                parkPoseStatic()[1], FicFondoConfig.PARK_NOT_BEFORE_S) : "off");
+                parkPoseStatic()[1], notBeforeS()) : "off");
     }
 
     @Override
@@ -200,10 +212,10 @@ public abstract class FicThreeTipAutoFondo extends FicThreeTipAutoPared {
         double[] here = red(follower.pose());
         double latest = AUTO_S - PARK_MARGIN_S - parkTravelS(FicFondoConfig.VIA ? viaPose() : here)
                 - (FicFondoConfig.VIA ? travelS(here, viaPose()) : 0.0);
-        if (t() < FicFondoConfig.PARK_NOT_BEFORE_S) {
+        if (t() < notBeforeS()) {
             segment("wait for PARK");
             follower.hold(pose(here));
-            while (opModeIsActive() && t() < Math.min(FicFondoConfig.PARK_NOT_BEFORE_S, latest)) loop("wait for PARK");
+            while (opModeIsActive() && t() < Math.min(notBeforeS(), latest)) loop("wait for PARK");
         }
         if (FicFondoConfig.VIA) {
             segment("via");
