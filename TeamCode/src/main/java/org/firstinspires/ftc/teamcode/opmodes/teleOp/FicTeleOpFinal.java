@@ -24,7 +24,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * <p>Driver (gamepad 1):
  * <ul>
- *   <li>Sticks: field-centric from AUTO (left = move, right X = turn). Options re-centres. RB slows the drive.</li>
+ *   <li>Sticks: field-centric from AUTO all match (left = move, right X = turn). Options re-centres. Share/Back
+ *       toggles robot-centric (and back). RB slows the drive.</li>
  *   <li>RT held: hold the press position (never the heading: only LT turns the robot), pulse the indexer in reverse,
  *       then spin up and open the gate on speed.
  *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
@@ -38,7 +39,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * <p>Operator (gamepad 2):
  * <ul>
- *   <li>Pala fully manual: LB or LT held raises it, RB or RT held lowers it (SCOOP_RATE); no preset positions.
+ *   <li>Pala fully manual: LB or RT held lowers it, RB or LT held raises it (SCOOP_RATE); no preset positions.
  *       A selects intake; Y selects outtake.</li>
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
@@ -99,6 +100,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private double aimTarget = Double.NaN, lastTagError = Double.NaN;
     private final FicHeadingPid headingPid = new FicHeadingPid();
     private RunLog aimLog;
+    private boolean robotCentric = false;
     private int rpmOffset, gateSteps;
     private double scoopOffset, lastOperatorT = -1;
     private Servo scoopServo;
@@ -147,6 +149,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             while (opModeIsActive()) {
                 robot.periodic();
                 odometry.update();
+                // Share/Back (the other side from Options) is the only way to robot-centric and back (Tupu, 19-dec).
+                if (pressed(11, gamepad1.share || gamepad1.back)) robotCentric = !robotCentric;
                 if (pressed(0, gamepad1.options)) {
                     robot.drivetrain.resetYaw();
                     odometry.rebaseYaw();
@@ -174,7 +178,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 double intakePower;
                 if (shot == Shot.NONE) {
                     double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
-                    robot.drivetrain.driveFieldCentric(-gamepad1.left_stick_y * scale,
+                    drive(-gamepad1.left_stick_y * scale,
                             gamepad1.left_stick_x * scale, gamepad1.right_stick_x * scale);
                     robot.shooter.setTargetRPM(idleEnabled ? IDLE_RPM : 0);
                     intakePower = now < manualPulseUntil ? PULSE_POWER : operatorIntake();
@@ -187,7 +191,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                     else {
                         double turn = ltTurn(now);
                         double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
-                        robot.drivetrain.driveFieldCentric(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale,
+                        drive(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale,
                                 turn);
                     }
                     intakePower = updateShot(now);
@@ -205,7 +209,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("heading from", headingFrom);
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
-                telemetry.addData("pala (op LB/LT up, RB/RT down)", "%.3f", lastScoopCommand);
+                double mid = (FicBotConstants.Scoop.STOWED_POSITION + FicBotConstants.Scoop.DEPLOYED_POSITION) / 2;
+                telemetry.addData("scoop", lastScoopCommand > mid ? "DOWN" : "up");
+                telemetry.addData("pala (op LB/RT down, RB/LT up)", "%.3f", lastScoopCommand);
+                telemetry.addData("drive", robotCentric ? "ROBOT-CENTRIC (Share/Back = field)" : "field-centric");
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("aim target / error", "%.1f / %.1f deg", Math.toDegrees(aimTarget), headingPid.lastErrorDeg());
                 telemetry.addData("ll", "%s tags %s tag err %.1f", robot.limelight.isConnected() ? "on" : "OFF",
@@ -240,12 +247,13 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
-        // Fully manual pala (Tupu, 19-dec): LB or LT held raises it, RB or RT held lowers it, at SCOOP_RATE; it stays
+        // Fully manual pala (Tupu, 19-dec): RB or LT held raises it, LB or RT held lowers it (LB down / RB up as
+        // before), at SCOOP_RATE; it stays
         // where released. Lower = toward DEPLOYED (the larger position).
         double dt = lastOperatorT < 0 ? 0 : Math.min(0.1, now - lastOperatorT);
         lastOperatorT = now;
-        if (gamepad2.left_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
-        if (gamepad2.right_bumper || gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
+        if (gamepad2.right_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD) scoopOffset -= SCOOP_RATE * dt;
+        if (gamepad2.left_bumper || gamepad2.right_trigger > TRIGGER_THRESHOLD) scoopOffset += SCOOP_RATE * dt;
         scoopOffset = Range.clip(scoopOffset, -FicBotConstants.Scoop.STOWED_POSITION, 1 - FicBotConstants.Scoop.STOWED_POSITION);
         if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
@@ -351,6 +359,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             }
         }
         return turn;
+    }
+
+    /** Driver's sticks: field-centric all match unless Share/Back switched to robot-centric. */
+    private void drive(double forward, double strafe, double turn) {
+        if (robotCentric) robot.drivetrain.driveRobotCentric(forward, strafe, turn);
+        else robot.drivetrain.driveFieldCentric(forward, strafe, turn);
     }
 
     private static String fmt(double v) {
