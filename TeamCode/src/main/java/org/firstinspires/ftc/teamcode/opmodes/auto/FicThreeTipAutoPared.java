@@ -31,7 +31,13 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
      *  only x that clears both the far FLOWER (x <= 49.6) and the centre line (70.6) leaves ~2 in a side; blue crossed
      *  the centre line in 4 of 10 runs (twin, 19-dec, G402). At y 127.0 the robot's top (135.5) passes under the FLOWER's
      *  base (y >= 136.2), so x stays on the HIVE's 57.8 with 4.4 in to the centre line. 35 in to the mouth. */
-    static final double[] FAR_WALL = {58.6, 128.5, 88.7};
+    static final double[] FAR_WALL = {60.0, 128.5, 86.6};
+    /* Tupu, 19-dec: "won't it hit the FLOWER?" At x 58.6 it did, by geometry: the far FLOWER's base is x 43.9-50.5,
+     * y 135.3-141.9 (sim manifest: centre (47.2, 138.6), half 3.33 in) and the robot (CAD 429.8 x 425 mm: half width
+     * 8.37 in, front 8.72 in) reached x 50.2 and y 137.2 there - the "blocked at 128.4" runs. x 60.0 leaves 1.1 in to
+     * the base and 2.2 in to the centre line (70.6); heading 86.6 aims the shooter at the mouth (57.8, 91.7). It comes
+     * in straight up from FAR_WALL_ENTRY, below the base, so the diagonal leg does not cut the base's corner. */
+    static final double[] FAR_WALL_ENTRY = {60.0, 116.0, 86.6};
     /* Tupu, 19-dec: the third volley at the same distance as the first (~41 in from the wall to the CELL's mouth).
      * Mouth of the second CELL at (57.8, 91.7) [mirror of the first's ~49.5 through the field centre]. x 58.6: at 60.1 (the
      * gap's middle) blue crossed the centre line in 3 of 5 twin runs (G402); 58.6 leaves 0.5 in to the far FLOWER (x <= 49.6)
@@ -168,6 +174,7 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     private boolean wallVolley(double travelTimeoutS) {
         farWallShot = true;
         if (!firstUp && !fitsFarWall()) { event = "no time for the far wall: PARK"; return false; }
+        if (!firstUp) travel(pose(FAR_WALL_ENTRY), 6.0);   // up the lane to below the far FLOWER, then straight up
         shoot(travelTimeoutS);
         return true;
     }
