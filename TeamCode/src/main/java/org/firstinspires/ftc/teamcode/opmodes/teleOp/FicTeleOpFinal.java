@@ -41,12 +41,15 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
  *   <li>D-pad up/down adjusts the shot RPM by 20 for this match; D-pad right puts it back to SHOOT_RPM.</li>
+ *   <li>LT raises / RT lowers both pala positions by SCOOP_STEP (0.05) for this match.</li>
  *   <li>Share + D-pad up/down shifts both gate positions by 0.01 for this match. Check both positions in the pit.</li>
  * </ul>
  */
 @Configurable
 public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
+    /** Operator LT/RT step of both pala positions. */
+    public static double SCOOP_STEP = 0.05;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
      *  SHOOT_FIRST and SHOOT_SECOND face these within 7 deg; the camera refines]. */
@@ -86,9 +89,12 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private boolean sawAim, gateOpen, idleEnabled = true, armed = true, rumbleSent;
     private boolean frameBlue;
     private String aimSource = "-";
-    private int rpmOffset, gateSteps;
+    private int rpmOffset, gateSteps, scoopSteps;
+    private Servo scoopServo;
+    private double lastScoopCommand = Double.NaN;
+    private boolean lastScoopDeployed;
     private boolean poseKnown;
-    private final boolean[] held = new boolean[11];
+    private final boolean[] held = new boolean[13];
     private FicAutoShoot.Cell ltCell = FicAutoShoot.Cell.AUTO;
     private String cellText = "-";
 
@@ -101,6 +107,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         amps = new FicCurrentMonitor(hardwareMap, "FicTeleOpFinal");
         odometry = new FicImuLocalizer(hardwareMap);
         gateServo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
+        scoopServo = hardwareMap.get(Servo.class, FicBotConstants.Scoop.SERVO_NAME);
 
         double[] autoPose = FicHeadingHandoff.pose();
         if (autoPose != null) {
@@ -168,6 +175,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 }
 
                 writeGate();
+                writeScoop();
                 robot.intake.setPower(intakePower);
                 telemetry.addData("shoot", shot == Shot.NONE ? "-" : phase.toString().replace('_', '-'));
                 telemetry.addData("rpm", "%.0f / %.0f", robot.shooter.getCurrentRPM(), robot.shooter.getTargetRPM());
@@ -179,6 +187,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("heading from", headingFrom);
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
+                telemetry.addData("scoop offset (op LT up / RT down)", "%+.2f -> %.3f", scoopSteps * SCOOP_STEP, lastScoopCommand);
                 telemetry.addData("aim", aimSource);
                 telemetry.addData("LT cell", cellText);
                 telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
@@ -210,6 +219,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
+        // Operator LT raises / RT lowers both pala positions by SCOOP_STEP, for a pala that slipped on its gear (Tupu,
+        // 19-dec). Lower = toward DEPLOYED (the larger position).
+        if (pressed(11, gamepad2.left_trigger > 0.5)) scoopSteps--;
+        if (pressed(12, gamepad2.right_trigger > 0.5)) scoopSteps++;
         if (pressed(7, gamepad2.dpad_right)) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
         boolean toggleGate = pressed(8, gamepad2.b);
@@ -420,6 +433,18 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         if (intakeMode == IntakeMode.IN) return INTAKE_POWER;
         if (intakeMode == IntakeMode.OUT) return OUTTAKE_POWER;
         return 0;
+    }
+
+    /** The pala's servo at its state's position plus the operator's offset (written only when it changes). */
+    private void writeScoop() {
+        boolean down = robot.scoop.isDeployed();
+        double base = down ? FicBotConstants.Scoop.DEPLOYED_POSITION : FicBotConstants.Scoop.STOWED_POSITION;
+        double position = Range.clip(base + scoopSteps * SCOOP_STEP, 0, 1);
+        if (position != lastScoopCommand || down != lastScoopDeployed) {
+            scoopServo.setPosition(position);
+            lastScoopCommand = position;
+            lastScoopDeployed = down;
+        }
     }
 
     private void writeGate() {
