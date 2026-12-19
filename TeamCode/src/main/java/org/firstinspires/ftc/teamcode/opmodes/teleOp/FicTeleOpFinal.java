@@ -46,6 +46,12 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 @Configurable
 public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
+    /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
+     *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
+     *  SHOOT_FIRST and SHOOT_SECOND face these within 7 deg; the camera refines]. */
+    public static double CELL_X = 57.8, CELL_A_Y = 91.7, CELL_B_Y = 49.5;
+    /** Without tags, LT spins up once the odometry heading is this close to the CELL. */
+    public static double ODO_AIM_TOL_DEG = 3.0;
     public static double IDLE_RPM = 1000.0;
     public static double SHOOT_INTAKE_POWER = 0.8;
     public static double INTAKE_POWER = FicBotConstants.IntakeIndexer.IN_POWER;
@@ -80,6 +86,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private String aimSource = "-";
     private int rpmOffset, gateSteps;
     private boolean poseKnown;
+    private FicAutoShoot.Cell ltCell = FicAutoShoot.Cell.AUTO;
     private String cellText = "-";
 
     /** The alliance picked on the Driver Station (which OpMode). */
@@ -227,7 +234,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         settledSince = alignedSince = -1;
         sawAim = false;
         aimSource = shot == Shot.LT ? "SEARCHING" : "ODOMETRY (RT)";
-        if (shot == Shot.LT) vision = new FicTeleOpAim(robot.limelight, frameBlue, quadrantCell());
+        if (shot == Shot.LT) {
+            ltCell = quadrantCell();
+            vision = new FicTeleOpAim(robot.limelight, frameBlue, ltCell);
+        }
         enter(shot == Shot.LT ? Phase.ALIGN : Phase.SPIN_UP, now);
     }
 
@@ -250,6 +260,19 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         }
 
         alignedSince = -1;
+        double bearing = cellBearing();
+        if (!Double.isNaN(bearing)) {
+            // No tags yet: turn onto the quadrant's CELL with odometry; the tags enter the image on the way.
+            holdHeading = bearing;
+            double off = bearing - odometry.pose().heading();
+            off = Math.toDegrees(Math.atan2(Math.sin(off), Math.cos(off)));
+            aimSource = sawAim ? "VISION (waiting for tags)" : String.format("ODOMETRY -> CELL (%.0f deg)", off);
+            if (!sawAim && now - shotStart >= 1.0 && Math.abs(off) <= ODO_AIM_TOL_DEG) {
+                record("odometry_aim", now);
+                enter(Phase.SPIN_UP, now);
+            }
+            return Double.NaN;
+        }
         if (!sawAim && now - shotStart >= 1.0) {
             aimSource = "ODOMETRY (no tags)";
             holdHeading = pressPose.heading();
@@ -352,6 +375,19 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         FicAutoShoot.Cell cell = own < c ? FicAutoShoot.Cell.B : FicAutoShoot.Cell.A;
         cellText = String.format("%s (y %.0f in)", cell == FicAutoShoot.Cell.B ? "near (B)" : "far (A)", own);
         return cell;
+    }
+
+    /** Heading (rad, red frame) that puts the shooter, at the robot's back, on the LT CELL; NaN without an AUTO pose. */
+    private double cellBearing() {
+        if (!poseKnown || ltCell == FicAutoShoot.Cell.AUTO) return Double.NaN;
+        double c = FicThreeTipAuto.FIELD_CENTER_IN;
+        double x = CELL_X, y = ltCell == FicAutoShoot.Cell.A ? CELL_A_Y : CELL_B_Y;
+        if (frameBlue) {
+            x = 2 * c - x;
+            y = 2 * c - y;
+        }
+        Pose p = odometry.pose();
+        return Math.atan2(y - p.y(), x - p.x()) + Math.PI;
     }
 
     private double shotRpm() {
