@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.pedro.FicImuLocalizer;
 import org.firstinspires.ftc.teamcode.robot.FicBotContainer;
 import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
 import org.firstinspires.ftc.teamcode.util.FicCurrentMonitor;
+import org.firstinspires.ftc.teamcode.util.FicHeadingPid;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
@@ -52,6 +53,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SCOOP_RATE = 0.25;
     /** LT: fire anyway this long after the press when the aim has not settled (Tupu, 19-dec). */
     public static double LT_MAX_ALIGN_S = 2.0;
+    /** LT with no tags and no AUTO pose: turn to this driver-frame heading (degrees, the "driver heading" telemetry,
+     *  re-centred by Options). Off until measured in the pit: aim the robot by hand, read it, set it here. */
+    public static boolean USE_DRIVER_AIM = false;
+    public static double DRIVER_AIM_DEG_RED = 0.0, DRIVER_AIM_DEG_BLUE = 0.0;
     /** CELL mouths (Pedro inches, red frame; blue = point reflection). LT turns the shooter (the robot's back) onto the
      *  quadrant's CELL with odometry until the Limelight sees its tags [inferido from the AUTO's shot poses:
      *  SHOOT_FIRST and SHOOT_SECOND face these within 7 deg; the camera refines]. */
@@ -89,6 +94,9 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
     private boolean sawAim, gateOpen, idleEnabled = true, armed = true, rumbleSent;
     private boolean frameBlue;
     private String aimSource = "-";
+    private double aimTarget = Double.NaN, lastTagError = Double.NaN;
+    private final FicHeadingPid headingPid = new FicHeadingPid();
+    private RunLog aimLog;
     private int rpmOffset, gateSteps;
     private double scoopOffset, lastOperatorT = -1;
     private Servo scoopServo;
@@ -129,6 +137,8 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         telemetry.update();
 
         log = RunLog.open("FicTeleOpFinal", "event", "mode", "shot_s", "heading_deg", "target_rpm");
+        aimLog = RunLog.open("FicTeleOpFinalAim", "phase", "source", "new_frame", "ll_connected", "tags", "tag_err_deg",
+                "target_deg", "heading_deg", "error_deg", "turn");
         try {
             waitForStart();
             if (isStopRequested()) return;
@@ -174,10 +184,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                     // while the aim owns the heading, whatever the flywheel is doing.
                     if (shot == Shot.RT) holdPose(0.0);
                     else {
-                        double turn = phase == Phase.ALIGN ? aim(now) : Double.NaN;
+                        double turn = ltTurn(now);
                         double scale = gamepad1.right_bumper ? PRECISION_SCALE : 1.0;
                         robot.drivetrain.driveFieldCentric(-gamepad1.left_stick_y * scale, gamepad1.left_stick_x * scale,
-                                Double.isNaN(turn) ? limitHold(headingHoldTurn()) : turn);
+                                turn);
                     }
                     intakePower = updateShot(now);
                 }
@@ -197,6 +207,10 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
                 telemetry.addData("scoop offset (op LT up / RT down)", "%+.3f -> %.3f", scoopOffset, lastScoopCommand);
                 telemetry.addData("aim", aimSource);
+                telemetry.addData("aim target / error", "%.1f / %.1f deg", Math.toDegrees(aimTarget), headingPid.lastErrorDeg());
+                telemetry.addData("ll", "%s tags %s tag err %.1f", robot.limelight.isConnected() ? "on" : "OFF",
+                        java.util.Arrays.toString(robot.limelight.visibleTagIds()), lastTagError);
+                telemetry.addData("driver heading", "%.1f deg", Math.toDegrees(robot.drivetrain.getFieldHeadingRadians()));
                 telemetry.addData("LT cell", cellText);
                 telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
                 amps.update();
@@ -210,6 +224,7 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
             writeGate();
             log.close();
             amps.close();
+            aimLog.close();
         }
     }
 
@@ -268,59 +283,66 @@ public abstract class FicTeleOpFinal extends LinearOpMode {
         if (shot == Shot.LT) {
             ltCell = quadrantCell();
             vision = new FicTeleOpAim(robot.limelight, frameBlue, ltCell);
+            aimTarget = pressPose.heading();
         }
         enter(shot == Shot.LT ? Phase.ALIGN : Phase.PULSE, now);
     }
 
-    /** A finite result is a camera turn command. NaN leaves rotation to the pose controller. */
-    private double aim(double now) {
-        // Never stuck aiming (Tupu, 19-dec): past LT_MAX_ALIGN_S it fires at the heading it has.
-        if (now - shotStart >= LT_MAX_ALIGN_S) {
-            aimSource = aimSource + " (timeout: fired)";
-            holdHeading = odometry.pose().heading();
-            record("align_timeout", now);
-            enter(Phase.PULSE, now);
-            return Double.NaN;
-        }
-        double error = vision.errorDeg();
-        if (Double.isFinite(error)) {
+    /**
+     * LT's turn: a heading PD (FicHeadingPid) to the aim heading (Tupu, 19-dec: the per-frame camera turn never turned
+     * the robot). The aim heading comes from, in order: a new camera frame with our tags (IMU heading - the tag error,
+     * so it holds between frames), the AUTO pose's bearing to the quadrant's CELL, the driver-frame angle measured in the
+     * pit (USE_DRIVER_AIM), or the heading at the press. Fires once aligned for FicHeadingPid.ALIGNED_S, with no target
+     * at all after 1 s, and after LT_MAX_ALIGN_S whatever the aim.
+     */
+    private double ltTurn(double now) {
+        Pose pose = odometry.pose();
+        double h = pose.heading();
+        boolean fresh = robot.limelight.isNewFrame() && robot.limelight.hasFreshResult();
+        double tagError = fresh ? vision.errorDeg() : Double.NaN;
+        if (Double.isFinite(tagError)) {
             sawAim = true;
-            holdHeading = odometry.pose().heading();
+            aimTarget = h - FicAutoShoot.TURN_SIGN * Math.toRadians(tagError);
             aimSource = "VISION";
-            if (Math.abs(error) > FicAutoShoot.TX_TOL_DEG) {
-                alignedSince = -1;
-            } else if (alignedSince < 0) {
-                alignedSince = now;
-            } else if (now - alignedSince >= FicAutoShoot.ALIGNED_S) {
-                enter(Phase.PULSE, now);
-                return Double.NaN;
+        } else if (!sawAim) {
+            double bearing = cellBearing();
+            if (!Double.isNaN(bearing)) {
+                aimTarget = bearing;
+                aimSource = "ODOMETRY -> CELL";
+            } else if (USE_DRIVER_AIM) {
+                double driverDeg = frameBlue ? DRIVER_AIM_DEG_BLUE : DRIVER_AIM_DEG_RED;
+                aimTarget = h + FicHeadingPid.error(Math.toRadians(driverDeg), robot.drivetrain.getFieldHeadingRadians());
+                aimSource = "DRIVER ANGLE";
+            } else {
+                aimTarget = pressPose.heading();
+                aimSource = "NO TARGET (press heading)";
             }
-            return FicTeleOpAim.turn(error);
         }
+        double turn = headingPid.update(aimTarget, h, odometry.velocity().omega);
+        double err = headingPid.lastErrorDeg();
+        if (aimLog != null) aimLog.row(phase, aimSource, fresh, robot.limelight.isConnected(),
+                java.util.Arrays.toString(robot.limelight.visibleTagIds()).replace(',', ' '),
+                fmt(tagError), fmt(Math.toDegrees(aimTarget)), fmt(Math.toDegrees(h)), fmt(err), fmt(turn));
+        lastTagError = tagError;
+        if (phase == Phase.ALIGN) {
+            String fire = null;
+            if (Math.abs(err) <= FicHeadingPid.TOL_DEG) {
+                if (alignedSince < 0) alignedSince = now;
+                else if (now - alignedSince >= FicHeadingPid.ALIGNED_S) fire = "aligned";
+            } else alignedSince = -1;
+            if (fire == null && aimSource.startsWith("NO TARGET") && now - shotStart >= 1.0) fire = "no_target";
+            if (fire == null && now - shotStart >= LT_MAX_ALIGN_S) fire = "align_timeout";
+            if (fire != null) {
+                holdHeading = aimTarget;
+                record(fire, now);
+                enter(Phase.PULSE, now);
+            }
+        }
+        return turn;
+    }
 
-        alignedSince = -1;
-        double bearing = cellBearing();
-        if (!Double.isNaN(bearing)) {
-            // No tags yet: turn onto the quadrant's CELL with odometry; the tags enter the image on the way.
-            holdHeading = bearing;
-            double off = bearing - odometry.pose().heading();
-            off = Math.toDegrees(Math.atan2(Math.sin(off), Math.cos(off)));
-            aimSource = sawAim ? "VISION (waiting for tags)" : String.format("ODOMETRY -> CELL (%.0f deg)", off);
-            if (!sawAim && now - shotStart >= 1.0) {   // no tags in 1 s: fire (still turning onto the bearing)
-                record("odometry_aim", now);
-                enter(Phase.PULSE, now);
-            }
-            return Double.NaN;
-        }
-        if (!sawAim && now - shotStart >= 1.0) {
-            aimSource = "ODOMETRY (no tags)";
-            holdHeading = pressPose.heading();
-            record("odometry_fallback", now);
-            enter(Phase.PULSE, now);
-        } else {
-            aimSource = sawAim ? "VISION (waiting for tags)" : "SEARCHING";
-        }
-        return Double.NaN;
+    private static String fmt(double v) {
+        return Double.isFinite(v) ? String.format(java.util.Locale.US, "%.2f", v) : "";
     }
 
     /** Turn power that holds holdHeading (same gains as holdPose). */
