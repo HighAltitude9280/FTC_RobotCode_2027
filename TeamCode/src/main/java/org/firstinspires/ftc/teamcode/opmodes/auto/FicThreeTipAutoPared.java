@@ -53,6 +53,8 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     /** The third volley from FAR_WALL when it fits (Joaquin's choice) or always from SHOOT_SECOND. Off: in the twin
      *  (19-dec, 50 seeds a side) the far wall made >= 2 TIPs in 86 % / 78 % (red / blue) of the runs, SHOOT_SECOND at
      *  SECOND_RPM in 88 % / 94 %; the 35 in shot from the far wall scatters both short and long. */
+    /** Two volleys (pre-loads, side FLOWER) then PARK, no far FLOWER (Tupu, 19-dec). */
+    static final boolean TWO_VOLLEYS = true;
     static final boolean SHOT3_FAR_WALL = true;   // Tupu, 19-dec: the third volley from the wall, like the first
 
     /** Our PARK end defaults to the BOTTOM (toward the audience; Tupu, 19-dec): partner TOP. Dpad up/left in init
@@ -149,6 +151,8 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         pull(FLOWER_SIDE);
         segment("shoot 2");
         if (!wallVolley(2.5)) return;
+        // Tupu, 19-dec (qualis): two volleys, then PARK. The far FLOWER pull put the robot among our partners' AUTOs.
+        if (TWO_VOLLEYS) return;
 
         if (!inTime(beforeFlower(FLOWER_FAR), pullSeconds(), FLOWER_FAR, false)) return;
         segment("far flower");
