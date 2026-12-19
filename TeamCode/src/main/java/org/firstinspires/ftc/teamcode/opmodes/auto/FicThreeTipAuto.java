@@ -805,7 +805,11 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
         // The gate must be back under half stroke between ball `balls` and the next: a close before the full stroke
         // (2 GATE_PASS_S) takes as long to get back as it opened past half; after it, GATE_PASS_S.
         double between = GATE_PASS_S + BALL_EVERY_S * (balls - 0.5);
-        double feed = balls >= carried ? FEED_S : Math.max(between / 2 + GATE_PASS_S / 2, between - GATE_PASS_S);
+        // The partial close is timed from the gate's open command (ball k passes ~GATE_PASS_S + (k - 1) BALL_EVERY_S
+        // after it), and the feed window starts GATE_LEAD_S later, at the push: without that offset one more ball got
+        // through (twin, 19-dec: 3 asked, 4 left in 5 of 5 runs; 2 asked, 3 left).
+        double feed = balls >= carried ? FEED_S
+                : Math.max(0.0, Math.max(between / 2 + GATE_PASS_S / 2, between - GATE_PASS_S) - FicAutoShoot.GATE_LEAD_S);
         ElapsedTime f = new ElapsedTime();
         // A full volley is paced like AutoShoot's burst (PACED_VOLLEYS): the indexer holds while a ball is in the wheel
         // and pushes again once the wheel is back, so every ball leaves at the same RPM (robot, 17-dec: the 4th ball 1.24 s after the push, p90 1.46).
