@@ -19,6 +19,7 @@ public final class FicHeadingHandoff {
     public static double MAX_AGE_S = 120.0;
 
     private static double headingRad = Double.NaN;
+    private static double xIn = Double.NaN, yIn = Double.NaN;
     private static long savedAtNs = 0L;
     private static boolean blue = false;
 
@@ -29,6 +30,19 @@ public final class FicHeadingHandoff {
         headingRad = fieldHeadingRad;
         blue = blueAlliance;
         savedAtNs = System.nanoTime();
+    }
+
+    /** The AUTO's (or TeleOp's) field position too (Pedro inches, red frame), for the TeleOp's LT CELL by quadrant. */
+    public static void save(double x, double y, double fieldHeadingRad, boolean blueAlliance) {
+        save(fieldHeadingRad, blueAlliance);
+        xIn = x;
+        yIn = y;
+    }
+
+    /** The saved pose {x, y, heading} (Pedro inches/radians, red frame), or null if none is fresh. Read it before
+     *  {@link #takeOffset()}, which consumes the heading. */
+    public static double[] pose() {
+        return fresh() && !Double.isNaN(xIn) ? new double[]{xIn, yIn, headingRad} : null;
     }
 
     /** Called by the TeleOp every loop with its field-centric heading (drivers' frame), so a re-INIT keeps it. */

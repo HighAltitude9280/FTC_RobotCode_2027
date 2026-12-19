@@ -10,7 +10,9 @@ final class FicTeleOpAim {
     private final int[] tagsB;
     private FicAutoShoot.Cell target = FicAutoShoot.Cell.AUTO;
 
-    FicTeleOpAim(Limelight camera, boolean blue) {
+    /** {@code cell}: the CELL to aim at (A = SHOOT_SECOND's, far half; B = SHOOT_FIRST's, audience half), AUTO = the raised one. */
+    FicTeleOpAim(Limelight camera, boolean blue, FicAutoShoot.Cell cell) {
+        target = cell;
         this.camera = camera;
         tagsA = blue ? FicAutoShoot.BLUE_TAGS_A : FicAutoShoot.RED_TAGS_A;
         tagsB = blue ? FicAutoShoot.BLUE_TAGS_B : FicAutoShoot.RED_TAGS_B;

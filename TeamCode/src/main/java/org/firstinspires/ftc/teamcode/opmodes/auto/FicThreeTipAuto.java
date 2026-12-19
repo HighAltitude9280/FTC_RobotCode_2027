@@ -480,7 +480,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
     protected void loop(String what) {
         robot.periodic();
         follower.update();
-        FicHeadingHandoff.save(follower.pose().heading(), isBlue());   // for the TeleOp's field-centric "forward"
+        FicHeadingHandoff.save(follower.pose().x(), follower.pose().y(), follower.pose().heading(), isBlue());   // for the TeleOp's field-centric "forward"
         if (watchCell >= 0 && t() - lastVolleyEnd >= TIP_SETTLE_S && robot.limelight.isNewFrame()
                 && robot.limelight.hasFreshResult()) {
             int n = 0;

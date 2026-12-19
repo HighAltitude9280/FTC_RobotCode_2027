@@ -4,7 +4,7 @@ import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Velocity;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import org.firstinspires.ftc.teamcode.opmodes.auto.FicThreeTipAuto;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -18,14 +18,17 @@ import org.firstinspires.ftc.teamcode.robot.FicHeadingHandoff;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
- * Fic Bot's match TeleOp.
+ * Fic Bot's match TeleOp, one OpMode per alliance ({@link FicTeleOpFinalRed}, {@link FicTeleOpFinalBlue}).
  *
  * <p>Driver (gamepad 1):
  * <ul>
  *   <li>Sticks: field-centric from AUTO (left = move, right X = turn). Options re-centres. RB slows the drive.</li>
- *   <li>RT held: hold the press pose, spin up, pulse the indexer in reverse and open the gate on speed.
+ *   <li>RT held: hold the press position (never the heading: only LT turns the robot), spin up, pulse the indexer in
+ *       reverse and open the gate on speed.
  *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
- *   <li>LT held: hold the press position and aim with the Limelight, then run one paced burst.
+ *   <li>LT held: hold the press position and aim with the Limelight at our alliance's CELL in the robot's half of the
+ *       field (audience half: the CELL by our drivers' wall's side, SHOOT_FIRST's; far half: SHOOT_SECOND's), from the
+ *       AUTO's pose carried by odometry. Without an AUTO pose it aims at the raised CELL. Then one paced burst.
  *       After one second without usable tags, aim with the press heading from odometry. One vibration on completion.</li>
  *   <li>Release the active trigger to close the gate and restore manual drive and the operator's intake mode.
  *       Release both triggers before starting another shot. RT wins a simultaneous initial press.</li>
@@ -36,13 +39,12 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *   <li>LB deploys the scoop; RB stows it. A selects intake; Y selects outtake.</li>
  *   <li>X closes the gate, cancels a shot and turns the intake and flywheel off. The next shot re-enables idle RPM.</li>
  *   <li>B toggles the gate outside a shot. D-pad left pulses outtake outside a shot.</li>
- *   <li>D-pad up/down adjusts the shot RPM by 20 for this match.</li>
+ *   <li>D-pad up/down adjusts the shot RPM by 20 for this match; D-pad right puts it back to SHOOT_RPM.</li>
  *   <li>Share + D-pad up/down shifts both gate positions by 0.01 for this match. Check both positions in the pit.</li>
  * </ul>
  */
 @Configurable
-@TeleOp(name = "Fic TeleOp Final (Dios Plan 67 Pancracio)", group = "Fic")
-public class FicTeleOpFinal extends LinearOpMode {
+public abstract class FicTeleOpFinal extends LinearOpMode {
     public static double SHOOT_RPM = 2160.0;
     public static double IDLE_RPM = 1000.0;
     public static double SHOOT_INTAKE_POWER = 0.8;
@@ -77,6 +79,11 @@ public class FicTeleOpFinal extends LinearOpMode {
     private boolean frameBlue;
     private String aimSource = "-";
     private int rpmOffset, gateSteps;
+    private boolean poseKnown;
+    private String cellText = "-";
+
+    /** The alliance picked on the Driver Station (which OpMode). */
+    protected abstract boolean blue();
 
     @Override
     public void runOpMode() {
@@ -84,15 +91,21 @@ public class FicTeleOpFinal extends LinearOpMode {
         odometry = new FicImuLocalizer(hardwareMap);
         gateServo = hardwareMap.get(Servo.class, FicBotConstants.Gate.SERVO_NAME);
 
+        double[] autoPose = FicHeadingHandoff.pose();
+        if (autoPose != null) {
+            odometry.setPose(new Pose(autoPose[0], autoPose[1], autoPose[2]));
+            poseKnown = true;
+        }
         double offset = FicHeadingHandoff.takeOffset();
-        frameBlue = !Double.isNaN(offset) && FicHeadingHandoff.savedBlue();
+        frameBlue = blue();
         String headingFrom = "INIT (Options re-centres)";
         if (!Double.isNaN(offset)) {
             robot.drivetrain.setFieldOffsetRadians(offset);
             headingFrom = String.format("AUTO %s (%.0f deg)", frameBlue ? "BLUE" : "RED", Math.toDegrees(offset));
         }
 
-        telemetry.addLine("Fic TeleOp Final (Dios Plan 67 Pancracio)");
+        telemetry.addLine("Fic TeleOp Final " + (blue() ? "BLUE" : "RED") + " (Dios Plan 67 Pancracio)");
+        telemetry.addData("LT cell from", poseKnown ? "AUTO pose (quadrant)" : "no AUTO pose: raised CELL");
         telemetry.addData("heading from", headingFrom);
         telemetry.update();
 
@@ -109,6 +122,11 @@ public class FicTeleOpFinal extends LinearOpMode {
                     odometry.rebaseYaw();
                 } else {
                     FicHeadingHandoff.saveDriverFrame(robot.drivetrain.getFieldHeadingRadians(), frameBlue);
+                    if (poseKnown) {   // a re-INIT keeps the field position too
+                        Pose p = odometry.pose();
+                        double h = FicHeadingHandoff.pose()[2];
+                        FicHeadingHandoff.save(p.x(), p.y(), h, frameBlue);
+                    }
                 }
 
                 double now = clock.seconds();
@@ -131,7 +149,9 @@ public class FicTeleOpFinal extends LinearOpMode {
                     robot.shooter.setTargetRPM(idleEnabled ? IDLE_RPM : 0);
                     intakePower = now < manualPulseUntil ? PULSE_POWER : operatorIntake();
                 } else {
-                    double turn = phase == Phase.ALIGN ? aim(now) : Double.NaN;
+                    // Only LT looks for the target and holds the aimed heading; RT never turns the robot (Tupu, 19-dec:
+                    // the press-heading hold spun it on the field).
+                    double turn = shot == Shot.RT ? 0.0 : phase == Phase.ALIGN ? aim(now) : Double.NaN;
                     holdPose(turn);
                     intakePower = updateShot(now);
                 }
@@ -149,6 +169,7 @@ public class FicTeleOpFinal extends LinearOpMode {
                 telemetry.addData("shot RPM", "%.0f (%+d)", shotRpm(), rpmOffset);
                 telemetry.addData("gate offset", "%+.3f", gateSteps * 0.01);
                 telemetry.addData("aim", aimSource);
+                telemetry.addData("LT cell", cellText);
                 telemetry.addData("log", log.error() == null ? log.fileName() : log.error());
                 telemetry.update();
             }
@@ -175,6 +196,7 @@ public class FicTeleOpFinal extends LinearOpMode {
         } else {
             rpmOffset += 20 * step;
         }
+        if (gamepad2.dpadRightWasPressed()) rpmOffset = 0;   // back to SHOOT_RPM (Tupu, 19-dec)
 
         boolean toggleGate = gamepad2.bWasPressed();
         boolean pulse = gamepad2.dpadLeftWasPressed();
@@ -205,7 +227,7 @@ public class FicTeleOpFinal extends LinearOpMode {
         settledSince = alignedSince = -1;
         sawAim = false;
         aimSource = shot == Shot.LT ? "SEARCHING" : "ODOMETRY (RT)";
-        if (shot == Shot.LT) vision = new FicTeleOpAim(robot.limelight, frameBlue);
+        if (shot == Shot.LT) vision = new FicTeleOpAim(robot.limelight, frameBlue, quadrantCell());
         enter(shot == Shot.LT ? Phase.ALIGN : Phase.SPIN_UP, now);
     }
 
@@ -316,6 +338,20 @@ public class FicTeleOpFinal extends LinearOpMode {
     private void enter(Phase next, double now) {
         phase = next;
         phaseStart = now;
+    }
+
+    /** Our CELL in the robot's half (Tupu, 19-dec): in our own frame (blue = point reflection), the audience half
+     *  (y under the centre) is SHOOT_FIRST's CELL B, the far half SHOOT_SECOND's CELL A. */
+    private FicAutoShoot.Cell quadrantCell() {
+        if (!poseKnown) {
+            cellText = "raised (no AUTO pose)";
+            return FicAutoShoot.Cell.AUTO;
+        }
+        double c = FicThreeTipAuto.FIELD_CENTER_IN, y = odometry.pose().y();
+        double own = frameBlue ? 2 * c - y : y;
+        FicAutoShoot.Cell cell = own < c ? FicAutoShoot.Cell.B : FicAutoShoot.Cell.A;
+        cellText = String.format("%s (y %.0f in)", cell == FicAutoShoot.Cell.B ? "near (B)" : "far (A)", own);
+        return cell;
     }
 
     private double shotRpm() {
