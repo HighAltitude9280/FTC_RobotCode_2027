@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * <ul>
  *   <li>Sticks: field-centric from AUTO (left = move, right X = turn). Options re-centres. RB slows the drive.</li>
  *   <li>RT held: hold the press pose, spin up, pulse the indexer in reverse and open the gate on speed.
- *       Feed continuously while held. One vibration after the nominal burst duration cues release.</li>
+ *       Feed continuously while held, from FicAutoShoot.GATE_LEAD_S after the gate opens. One vibration after the nominal burst duration cues release.</li>
  *   <li>LT held: hold the press position and aim with the Limelight, then run one paced burst.
  *       After one second without usable tags, aim with the press heading from odometry. One vibration on completion.</li>
  *   <li>Release the active trigger to close the gate and restore manual drive and the operator's intake mode.
@@ -268,10 +268,12 @@ public class FicTeleOpFinal extends LinearOpMode {
         }
         if (phase == Phase.READY && onSpeed(now)) {
             gateOpen = true;
-            enter(shot == Shot.RT ? Phase.FIRING : Phase.GATE_LEAD, now);
+            enter(Phase.GATE_LEAD, now);
         }
+        // RT waits the same gate lead as AutoShoot and the AUTO: pushing while the gate is half open jammed the balls
+        // against it (robot, 17-dec: drops of 857-1071 rpm with 0.05 s; 0.17 s fed cleanly, 4 of 4).
         if (phase == Phase.GATE_LEAD && now - phaseStart >= FicAutoShoot.GATE_LEAD_S) {
-            pacer = new BurstPacer();
+            if (shot == Shot.LT) pacer = new BurstPacer();
             enter(Phase.FIRING, now);
         }
         if (phase != Phase.FIRING) return 0;
