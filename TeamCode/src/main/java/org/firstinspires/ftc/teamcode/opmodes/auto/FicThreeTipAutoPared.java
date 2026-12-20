@@ -200,6 +200,10 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
     /** The corner ram's turn to the robot's right (Tupu, 19-dec: the POLLEN nearest the side wall still stays; ram
      *  the side wall). [supuesto: 20 deg] */
     static final double GARDEN_CORNER_DEG = 20.0;
+    /** Strafe toward the side wall (robot's right, - in manual()) while the GARDEN passes creep in. Tupu's videos
+     *  (19-dec): the straight pass went ~5 in (one POLLEN) off the side wall, where odometry put it at the wall, and the
+     *  POLLEN in the corner stayed. [supuesto: 0.25] */
+    static final double GARDEN_HUG_STRAFE = -0.25;
     /** Frame half-length / half-width (in, CAD: 429.8 x 425.0 mm) and the gap kept to the side wall on the zig bumps:
      *  turned, the frame reaches farther toward the wall, so the bump's x moves out just enough to keep this gap
      *  (Tupu, 19-dec: tight against the frame even if it looks very close). */
@@ -211,7 +215,7 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         double[] stop = {GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0};
         if (!inTime(GARDEN_PRE, CREEP_S + DWELL_S, stop)) { event = "no time for the GARDEN: PARK"; return; }
         segment("garden");
-        garden();
+        gardenHug();
         gardenBumps(GARDEN_BUMPS, stop);
         // Tupu, 19-dec: the second volley always at the second CELL (no look, no fallback to the first), from the
         // corner SHOOT_SECOND as R1 (not FAR_WALL, where Fic Fondo starts and shoots). Only if it still fits with the
@@ -235,9 +239,12 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         double[] stop = {GARDEN_PRE[0], GARDEN_STOP_Y_IN + 1.5, 270.0};
         if (!inTime(GARDEN_PRE, CREEP_S + DWELL_S, stop)) { event = "no time for the GARDEN: PARK"; return; }
         segment("garden");
-        garden();
+        gardenHug();
         carried = 0;   // nothing is shot: garden() counts a load
         gardenBumps(GARDEN_PARK_BUMPS, stop);
+        // Out of the GARDEN with the intake on (no POLLEN rolls out), then off: no 5th POLLEN on the way to PARK.
+        drive(pose(new double[]{GARDEN_PRE[0] + 2.0, GARDEN_BACKOFF_Y_IN, GARDEN_PRE[2]}), 1.0);
+        if (!chassisOnly) robot.intake.stop();
     }
 
     /** Bumps into the GARDEN after the straight pass, alternating: even ones the CORNER ram (turned GARDEN_CORNER_DEG to
@@ -256,8 +263,17 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
             segment("garden bump " + (k + 1) + (corner ? " corner" : ""));
             if (!chassisOnly) robot.intake.intakeIn();
             drive(pose(back), 1.0);
-            creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S);   // holds the heading: in until it stalls on the walls
+            creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S, GARDEN_HUG_STRAFE);   // in, pushed into the side wall
         }
+        // Tupu's video (19-dec): backing out of the last bump, a POLLEN rolled out of the stopped intake. Keep it in.
+        if (!chassisOnly && n > 0) robot.intake.intakeIn();
+    }
+
+    /** garden() pushed into the side wall: the straight pass, from GARDEN_PRE, in until it stalls, riding the wall. */
+    protected void gardenHug() {
+        carried = BALLS_PER_VOLLEY;
+        approachWall(GARDEN_PRE, 2.0);
+        creep(false, GARDEN_STOP_Y_IN, -1, CREEP_S, GARDEN_HUG_STRAFE);
     }
 
     /** A volley from the wall at the CELL believed up (START for the first, FAR_WALL for the second); false (go PARK)

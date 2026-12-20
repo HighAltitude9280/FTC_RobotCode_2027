@@ -1021,6 +1021,12 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
      *  heading, until the centre passes the stop coordinate (RED x if alongX, else RED y; dir +1 = passing it upward,
      *  -1 = downward), the robot stalls, or timeoutS; then dwell. */
     protected void creep(boolean alongX, double stopIn, int dir, double timeoutS) {
+        creep(alongX, stopIn, dir, timeoutS, 0.0);
+    }
+
+    /** creep() with a constant robot-centric strafe (+ = left): the GARDEN passes push the robot sideways into the side
+     *  wall while they creep in, so it rides the wall whatever the odometry believes. */
+    protected void creep(boolean alongX, double stopIn, int dir, double timeoutS, double strafe) {
         if (skipping) return;
         // Shed the speed the approach carries first: it reached the wall at ~0.9-1.1 m/s and stopped at ~40 m/s^2 (sim).
         follower.hold(follower.pose());
@@ -1038,7 +1044,7 @@ public abstract class FicThreeTipAuto extends LinearOpMode {
             if (Math.hypot(r[0] - last[0], r[1] - last[1]) > STALL_IN) { last = r; still.reset(); }
             else if (w.seconds() > 0.3 && still.seconds() > STALL_S) break;
             double err = Math.atan2(Math.sin(heading - Math.toRadians(r[2])), Math.cos(heading - Math.toRadians(r[2])));
-            follower.manual(CREEP_POWER, 0, Math.max(-0.3, Math.min(0.3, HEADING_KP * err)));
+            follower.manual(CREEP_POWER, strafe, Math.max(-0.3, Math.min(0.3, HEADING_KP * err)));
             loop("creep");
         }
         follower.hold(follower.pose());
