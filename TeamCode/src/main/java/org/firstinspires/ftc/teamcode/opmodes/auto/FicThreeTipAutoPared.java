@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.pedropathing.math.Pose;
 
 /**
@@ -224,10 +225,36 @@ public abstract class FicThreeTipAutoPared extends FicThreeTipAuto {
         farWallShot = false;
         double[] aim = SHOOT_SECOND;
         double go = travelS(red(follower.pose()), aim);
-        if (carried <= 0 || t() > LAST_RELEASE_S || !fits(go + VOLLEY_S, aim)) { event = "no time for the volley: PARK"; return; }
+        // Tupu, 19-dec: the volley comes before the PARK: skipped only if no POLLEN could leave by LAST_RELEASE_S.
+        if (carried <= 0 || t() + go > LAST_RELEASE_S) { event = "no time for the volley: PARK"; return; }
         travel(pose(aim), Math.max(2.5, 1.5 * go + 1.0));
+        unjamBeforeVolley(aim);
         volley(aim, false, false, carried);
         carried = 0;
+    }
+
+    /** Tupu, 19-dec: the intake stays on out of the GARDEN (the 4th POLLEN is hard to get in), and that pressed the
+     *  load into the shooter wheel: in 4 of 7 Garden runs (robot, 19-dec) it sat at 0 rpm at 8-9 A from the 2nd bump on,
+     *  and volley()'s bounded spin-up fired anyway at 1071 / 1757 rpm. At SHOOT_SECOND: a short outtake pulse frees the
+     *  wheel (only if not at speed on arrival), then up to GARDEN_SPINUP_MAX_S for the RPM (from 0, ~1.5-2 s on the robot), the PARK or not (the volley first). */
+    static final double GARDEN_UNJAM_S = 0.3;         // [supuesto]
+    static final double GARDEN_SPINUP_MAX_S = 2.5;    // [supuesto]
+
+    protected void unjamBeforeVolley(double[] aim) {
+        // Only when the wheel is not at speed on arrival (jammed): with it at speed the pulse only shuffled the load,
+        // and in the twin a POLLEN then left slow and missed (2 of 10 runs, 3 of 4 in the CELL); volley() still does
+        // its own short pulse before the gate.
+        if (chassisOnly || robot.shooter.isAtTargetRPM()) return;
+        segment("unjam");
+        follower.hold(pose(aim));
+        robot.intake.intakeOut();
+        ElapsedTime p = new ElapsedTime();
+        while (opModeIsActive() && p.seconds() < GARDEN_UNJAM_S) loop("unjam");
+        robot.intake.stop();
+        ElapsedTime w = new ElapsedTime();
+        while (opModeIsActive() && w.seconds() < GARDEN_SPINUP_MAX_S && !robot.shooter.isAtTargetRPM()
+                && t() < LAST_RELEASE_S - VOLLEY_S) loop("spin up");
+        segment("shoot 2");
     }
 
     /** Fic Garden Park (Tupu, 19-dec): no volley at all; the GARDEN (straight pass, then bumps while the PARK fits), then
